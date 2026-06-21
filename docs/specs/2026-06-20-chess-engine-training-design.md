@@ -8,12 +8,14 @@
 
 ## 1. Purpose
 
-Build a **custom-trained** chess engine that runs **fully in the visitor's browser** (WASM, no server) and plays at an **adjustable club-to-strong** level (~1800–2400) with selectable difficulty. The engine = a classical **alpha-beta search** using a **trained NNUE evaluation network**. Training runs on **Kaggle free GPUs** within their session/quota limits.
+Build a **custom-trained** chess engine that powers the shared community game, playing at an **adjustable club-to-strong** level (~1800–2400). The engine = a classical **alpha-beta search** using a **trained NNUE evaluation network**, compiled to **WASM and run server-side** inside the site's move API route (the authoritative bot — see website spec §7). Training runs on **Kaggle free GPUs** within their session/quota limits.
+
+> **Runtime note (supersedes earlier "fully client-side" framing):** because the community game is shared and server-authoritative, the engine runs in the **serverless move endpoint**, not the browser. The same Rust→WASM build is instantiated there; the browser never downloads the engine. (A native build is an option if WASM perf in the function is insufficient.)
 
 ### Success criteria
 - Reproducible training pipeline as a **runnable Kaggle notebook** (`.ipynb`): data → train → quantize → export weights.
-- Exported weights + WASM engine play legal, reasonable chess at multiple difficulty levels.
-- In-browser move latency at default level < ~1s on a typical laptop; never blocks the page (Web Worker).
+- Exported weights + WASM engine play legal, reasonable chess at the configured level.
+- Server-side move computation fits comfortably inside the Vercel function time budget (default level search ≤ ~1s of compute; tune so cold-start + search stay within limits).
 - Estimated strength validated by match games vs. Stockfish at capped levels.
 - Entire training run fits Kaggle limits via checkpoint-resume (no single >12h session required).
 
@@ -97,21 +99,27 @@ Layered at inference (no separate networks):
 
 ---
 
-## 7. Integration with the website
+## 7. Integration with the website (server-side)
 
-Contract mirrors the website spec (§7):
+The engine is consumed by the site's **authoritative move endpoint** (website spec §7.3), not the browser. It is exposed as a server module with a simple synchronous-ish call:
+
+```ts
+// server module (Node serverless function)
+const engine = await loadEngine();           // instantiate WASM + weights once per warm function
+const best = engine.bestMove(fen, {          // called inside POST /api/openings/:id/move
+  level,                                      // depth/time + temperature preset
+  maxTimeMs,                                  // hard cap to stay within the function budget
+});
+// → { uci, san, info: { depth, scoreCp, nodes } }
 ```
-// JS → worker
-{ type: 'init' }                          // fetch engine.wasm + weights blob, instantiate
-{ type: 'go', fen, level }                // request best move at a level
-{ type: 'stop' }
-// worker → JS
-{ type: 'ready' }
-{ type: 'bestmove', uci, info? }          // info: depth, scoreCp, nodes (optional HUD)
-```
-- **Artifacts shipped to site:** `public/engine/engine.wasm`, `public/engine/nnue.bin` (weights), `public/engine/manifest.json`. Hashed filenames for cache-busting.
-- **Worker:** loads WASM + weights once on `init`; subsequent `go` calls are cheap. Runs off the main thread so the 3D scene stays smooth.
-- **Versioning:** manifest version must match an engine-expected version; mismatch fails loudly rather than mis-reading weights.
+
+- **Artifacts:** the WASM + weights blob + `manifest.json` are **bundled into the serverless function** (not in `public/`, not downloaded by clients).
+- **Instance reuse:** load WASM + weights **once per warm function instance** (module-level singleton); subsequent calls are cheap. Cold starts pay the instantiation cost once.
+- **Time budget:** `maxTimeMs` is set so cold-start + search comfortably fit the Vercel function limit; the bot level is an env setting (`BOT_LEVEL`).
+- **Determinism option:** for reproducibility/debugging, the engine accepts a seed so a given (fen, level, seed) yields a stable move.
+- **Versioning:** manifest version must match the engine-expected version; mismatch fails loudly rather than mis-reading weights.
+
+> The site's public-facing contract is the HTTP API in website spec §7.3; this engine module is an internal dependency of that endpoint.
 
 ---
 
@@ -129,17 +137,18 @@ engine/
 │  ├─ quantize_export.py        # float → int16 blob + manifest
 │  └─ validate.py               # tactics + match harness
 ├─ weights/              # exported nnue.bin + manifest.json (versioned)
-└─ README.md             # how to train, export, and wire into the site
+└─ README.md             # how to train, export, and wire into the site API
 ```
 
-Boundaries: `crate` (search+inference) depends only on the weights **binary format**; `training` depends only on producing that format. Either side can be reworked internally as long as the binary layout + manifest version hold.
+Boundaries: `crate` (search+inference) depends only on the weights **binary format**; `training` depends only on producing that format; the **site's move API** depends only on the engine's `bestMove(fen, opts)` interface (§7). Any side can be reworked internally as long as the binary layout + manifest version + call interface hold.
 
 ---
 
 ## 9. Risks & mitigations
 - **Kaggle quota exhaustion mid-run** → checkpoint-resume contract (§4) makes runs idempotent and restartable.
 - **Quantization quality loss** → validate int model vs. float (§2.2/§5); fall back to int8-only on the head, int16 on the transformer if needed.
-- **WASM perf insufficient for target depth** → tune accumulator/hidden sizes down; rely on the incremental accumulator; cap default level's depth.
+- **WASM perf insufficient for target depth in the function budget** → tune accumulator/hidden sizes down; rely on the incremental accumulator; cap the level's depth/time; if needed, ship a **native** server build instead of WASM.
+- **Serverless cold starts** → module-level singleton so WASM+weights instantiate once per warm instance; keep the weights blob small; budget `maxTimeMs` to leave headroom under the function limit.
 - **NNUE training complexity** → start from the well-documented HalfKP recipe; keep the first network small and prove the end-to-end path before scaling.
 
 ---
