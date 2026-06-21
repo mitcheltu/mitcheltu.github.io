@@ -8,7 +8,7 @@ describe('coords', () => {
   });
   it('round-trips square -> world -> square', () => {
     for (const sq of ['a1', 'd4', 'e2', 'h8', 'c7']) {
-      const w = squareToWorld(sq as any);
+      const w = squareToWorld(sq);
       expect(worldToSquare(w.x, w.z)).toBe(sq);
     }
   });
