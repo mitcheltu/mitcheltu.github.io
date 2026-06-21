@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm view *)",
+      "Read(//c/Users/mitch/cna-temp/**)",
+      "Bash(export NODE_EXTRA_CA_CERTS=\"C:/Users/mitch/Personal Website/.tmp-cacerts.pem\")",
+      "Bash(npm install *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}
