@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-06-21
 **Branch:** `feat/foundation-3d-scene` (off `master`)
-**Status:** Mid-execution of Plan 1 (Foundation & 3D scene). Units 1–2 complete & reviewed; Unit 3 partially started (uncommitted); Units 4–5 not started.
+**Status:** **Plan 1 (Foundation & 3D scene) COMPLETE.** All 14 tasks implemented, committed, and verified (lint clean, `tsc` clean, 21 tests pass, `npm run build` green, dev server serves 200 with the 5 opening buttons). Awaiting branch integration. Plans 2–5 not started.
 
 ---
 
@@ -72,16 +72,21 @@ Commits `e23a147`, `4a2a5de`, `0db614c`, `f1ceddc`. **16/16 tests pass, `tsc` cl
 - `src/state/experienceStore.ts` — Zustand `useExperience`: `phase` ('IDLE'|'OPENING_SELECTED'|'PLAYING_OPENING'|'PROJECT_REVEALED'|'COMMUNITY_GAME'|'ARCHIVE'), `selectedOpeningId`, actions `selectOpening/startCinematic/finishCinematic/enterCommunity/enterArchive/back/reset`.
 - **Known non-blocking edge:** `worldToSquare(-4, 0)` returns `'a5'` instead of throwing (JS `Math.round(-0.5)===0`). Doesn't affect any real square. **Add a clamp/guard when click-to-move input starts consuming `worldToSquare` (Plan 3).**
 
-### 🚧 Unit 3 (PARTIAL — UNCOMMITTED) — asset pipeline + 3D scene
-Working tree has uncommitted artifacts corresponding to **Plan Task 8 only**:
-- `scripts/optimize-models.mjs` (untracked)
-- `public/models/README.md` (untracked)
-- `package.json` — `"models": "node scripts/optimize-models.mjs"` script added (modified, unstaged)
+### ✅ Unit 3 (committed) — asset pipeline + 3D scene
+Commits `ea8df02`, `ecff77c`, `c0e1975`, `5f1082f`, `2ac3015`.
+- Task 8: `scripts/optimize-models.mjs`, `public/models/README.md`, `package.json` `models` script (verified no-ops with no sources).
+- Task 9: `src/lib/loaders.ts` (`MODEL` paths + Draco decoder path), `src/scene/Board.tsx` (64 box tiles from `squareToWorld`).
+- Task 10: `src/scene/Pieces.tsx` (32 primitive cylinder pieces, `data-piece` marker; gotcha #4 did NOT bite — test renderer exposes the prop, so group-counting is used).
+- Task 11: `src/scene/CinematicCamera.tsx` (`CameraControls` rig, idle azimuth auto-orbit via `useFrame`).
+- Task 12: `src/scene/Scene.tsx` + `src/scene/Stage.tsx`. `Scene.test.tsx` mocks `./CinematicCamera` per gotcha #3 so the smoke test exercises Board+Pieces+lights.
 
-**Not yet done:** Plan Tasks 9–12 — `src/lib/loaders.ts`, `src/scene/Board.tsx`, `src/scene/Pieces.tsx`, `src/scene/CinematicCamera.tsx`, `src/scene/Scene.tsx`, `src/scene/Stage.tsx` and their tests. `src/scene/` does not exist yet.
+### ✅ Unit 4 (committed) — UI overlay + page wiring
+Commits `70ac958` (selector), `5ab2b79` (lint fix), `0139879` (page wiring).
+- Task 13: `src/ui/OpeningSelector.tsx` — fixed-left button list, renders only in `IDLE`, calls `selectOpening`.
+- Task 14: wired `src/app/page.tsx` (Stage + OpeningSelector), `layout.tsx` metadata → "Chess Portfolio", `globals.css` full-bleed `#11100e` body. Verified: `npm run lint` clean, `npx tsc --noEmit` clean, `npm test` 21 pass, `npm run build` green, `npm run dev` serves 200 with all 5 opening buttons in the HTML.
+- **Drive-by fix:** removed a redundant `as any` in `coords.test.ts` (Unit 2) that failed `eslint .`'s `no-explicit-any` once test files were linted (commit `5ab2b79`).
 
-### ⬜ Unit 4 — not started
-Plan Tasks 13–14: `src/ui/OpeningSelector.tsx`, wire `src/app/page.tsx` / `layout.tsx` / `globals.css`, final verification + visual acceptance.
+**Remaining for a human:** the visual acceptance gate — open `npm run dev` → confirm the brown/cream board with 32 pieces slowly orbits and clicking an opening hides the selector. (Headless checks all pass; WebGL render can't be verified without a browser.)
 
 ---
 
