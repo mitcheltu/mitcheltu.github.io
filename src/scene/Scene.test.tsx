@@ -2,14 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import ReactThreeTestRenderer from '@react-three/test-renderer';
 import type * as THREE from 'three';
 
-// CameraControls needs a real canvas/DOM the test renderer lacks; mock the rig
-// so the smoke test exercises Board + Pieces + lighting. Scene.tsx still mounts
-// <CinematicCamera /> in production.
 vi.mock('./CinematicCamera', () => ({ CinematicCamera: () => null }));
-// Scenery pulls in drei's <Sky>; stub it out for the headless smoke test.
 vi.mock('./Scenery', () => ({ Scenery: () => null }));
+vi.mock('./PostFX', () => ({ PostFX: () => null }));
 
-// The test renderer has no WebGL/loader; stub useGLTF with a plain three scene.
 vi.mock('@react-three/drei', async () => {
   const THREE = await import('three');
   const make = () => {
@@ -24,17 +20,21 @@ vi.mock('@react-three/drei', async () => {
   };
   useGLTF.preload = () => {};
   useGLTF.setDecoderPath = () => {};
-  return { useGLTF };
+  return { useGLTF, Html: () => null };
 });
 
 import { Scene } from './Scene';
 
 describe('Scene', () => {
-  it('mounts with the board and 32 pieces', async () => {
+  it('mounts with one hotspot group per project plus the chess station', async () => {
     const renderer = await ReactThreeTestRenderer.create(<Scene />);
-    const pieceGroups = renderer.scene.findAll(
-      (n) => n.type === 'Group' && (n.props as Record<string, unknown>)['data-piece'] !== undefined,
+    const tables = renderer.scene.findAll(
+      (n) => n.type === 'Group' && (n.props as Record<string, unknown>)['data-table'] !== undefined,
     );
-    expect(pieceGroups).toHaveLength(32);
+    const station = renderer.scene.findAll(
+      (n) => n.type === 'Group' && (n.props as Record<string, unknown>)['data-chess-station'] !== undefined,
+    );
+    expect(tables.length).toBeGreaterThanOrEqual(5);
+    expect(station).toHaveLength(1);
   });
 });
