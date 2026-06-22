@@ -4,7 +4,11 @@
 **Branch:** `master`
 **Status:** **CONCEPT PIVOTED (2026-06-22).** The project moved from "chess openings = projects" to a **tilt-shift miniature garden**: projects sit on tables (title + image), navigation is click-to-focus hotspots, and chess is reduced to a **single background community game (no bot)**. See the new authoritative spec `docs/specs/2026-06-22-garden-portfolio-design.md` (supersedes the 2026-06-20 chess-portfolio spec; engine spec deferred to a later "vs bot" game).
 
-The original Plan 1 (foundation + R3F scene + GLB chess set + director camera + scenery) is built and merged on `master` — much of it (scaffold, coords, modelNormalize, Stage/Scene/Scenery, GLB chess models, IntroGate/BackButton) is **reused**; the openings/cinematic/selector pieces are **replaced**. The user will **supply all 3D models**; build with **primitives** until then. New plan roadmap A–D is in §13 of the new spec; Plan A (garden foundation) is the next thing to write + execute.
+The original Plan 1 (foundation + R3F scene + GLB chess set + director camera + scenery) is built and merged on `master` — much of it (scaffold, coords, modelNormalize, Stage/Scene/Scenery, GLB chess models, IntroGate/BackButton) is **reused**; the openings/cinematic/selector pieces are **replaced**. The user will **supply all 3D models**; build with **primitives** until then. New plan roadmap A–D is in §13 of the new spec.
+
+**✅ Plan A (Garden foundation) COMPLETE** — `docs/plans/2026-06-22-garden-foundation.md`, all 11 tasks committed on `master`. Tilt-shift miniature garden: reworked phase store (INTRO→OVERVIEW→PROJECT_FOCUS/CHESS_FOCUS/CHESS_ARCHIVE), `data/projects.ts` (5 placeholders, replaces openings), `scene/cameraPoses.ts` (pure focus math), `scene/Tables.tsx` (click-to-focus project tables), `scene/ChessStation.tsx` (chess set as one hotspot), `scene/PostFX.tsx` (tilt-shift DoF + saturation via `@react-three/postprocessing`), hotspot-driven `CinematicCamera`, `ui/ProjectNav` + `ui/ProjectPanel`. **34 tests pass, lint+tsc clean, build green, dev serves 200.** Camera framing / tilt-shift strength / table+hill layout still need visual tuning. **Next: Plan B (community chess game — Supabase backend, move API, name+profanity filter, archive).**
+
+> ⚠️ **Machine disk was ~100% full mid-session** (a git commit failed with "No space left on device"). Freed space via `rm -rf .next` + `npm cache clean --force` (~1.1 GB free now). The user's disk is near capacity system-wide — flag if commits/builds fail again.
 
 ---
 
