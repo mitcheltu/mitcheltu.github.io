@@ -1,22 +1,25 @@
 'use client';
-import { squareToWorld } from '@/lib/coords';
+import { useMemo } from 'react';
+import { useGLTF } from '@react-three/drei';
+import { MODEL } from '@/lib/loaders';
+import { normalizeObject } from './modelNormalize';
 
-const FILES = 'abcdefgh';
+// World-unit span the board model is scaled to. Squares are 1 unit and the
+// playable area is 8 units, so this is ~8 plus the model's border. Tune this
+// number (live) until the squares line up under the pieces.
+export const BOARD_SPAN = 8.6;
 
 export function Board() {
-  const tiles = [];
-  for (let f = 0; f < 8; f++) {
-    for (let r = 0; r < 8; r++) {
-      const sq = `${FILES[f]}${r + 1}`;
-      const { x, z } = squareToWorld(sq);
-      const dark = (f + r) % 2 === 0;
-      tiles.push(
-        <mesh key={sq} position={[x, -0.05, z]} receiveShadow>
-          <boxGeometry args={[1, 0.1, 1]} />
-          <meshStandardMaterial color={dark ? '#5b4636' : '#d9c3a3'} />
-        </mesh>,
-      );
-    }
-  }
-  return <group>{tiles}</group>;
+  const { scene } = useGLTF(MODEL.board);
+  const board = useMemo(
+    () => normalizeObject(scene.clone(true), { targetSpan: BOARD_SPAN, anchor: 'top' }),
+    [scene],
+  );
+  board.traverse((o) => {
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  return <primitive object={board} />;
 }
+
+useGLTF.preload(MODEL.board);
