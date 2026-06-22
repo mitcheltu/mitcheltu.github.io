@@ -4,10 +4,11 @@ import { useGLTF } from '@react-three/drei';
 import { MODEL } from '@/lib/loaders';
 import { normalizeObject } from './modelNormalize';
 
-// World-unit span the board model is scaled to. Squares are 1 unit and the
-// playable area is 8 units, so this is ~8 plus the model's border. Tune this
-// number (live) until the squares line up under the pieces.
-export const BOARD_SPAN = 8.6;
+// World-unit span the full board model is scaled to. The model has a 1-tile
+// margin on every side, so its footprint is effectively 10x10 tiles; scaling
+// the whole thing to 10 makes the inner 8x8 playing area exactly 8 units —
+// i.e. 1 unit per square, matching squareToWorld's piece spacing.
+export const BOARD_SPAN = 10;
 
 export function Board() {
   const { scene } = useGLTF(MODEL.board);

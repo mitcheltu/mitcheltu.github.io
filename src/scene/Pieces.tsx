@@ -8,9 +8,10 @@ import { normalizeObject } from './modelNormalize';
 import type { PieceState, PieceType, PieceColor } from '@/lib/startPosition';
 
 // Target world-unit heights per piece type (the source set is "all white", so
-// black pieces reuse the same geometry with a darkened material).
+// black pieces reuse the same geometry with a darkened material). ~15% larger
+// than the original primitive heights so pieces read well on 1-unit squares.
 const TARGET_HEIGHT: Record<PieceType, number> = {
-  pawn: 0.5, knight: 0.7, bishop: 0.8, rook: 0.65, queen: 1.0, king: 1.1,
+  pawn: 0.58, knight: 0.8, bishop: 0.92, rook: 0.75, queen: 1.15, king: 1.27,
 };
 const COLOR: Record<PieceColor, THREE.Color> = {
   white: new THREE.Color('#efe6d4'),
