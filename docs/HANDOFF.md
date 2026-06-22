@@ -1,8 +1,14 @@
 # Project Handoff — Chess Portfolio + Custom Engine
 
-**Last updated:** 2026-06-21
-**Branch:** `feat/foundation-3d-scene` (off `master`)
-**Status:** **Plan 1 (Foundation & 3D scene) COMPLETE.** All 14 tasks implemented, committed, and verified (lint clean, `tsc` clean, 21 tests pass, `npm run build` green, dev server serves 200 with the 5 opening buttons). Awaiting branch integration. Plans 2–5 not started.
+**Last updated:** 2026-06-22
+**Branch:** `master`
+**Status:** **CONCEPT PIVOTED (2026-06-22).** The project moved from "chess openings = projects" to a **tilt-shift miniature garden**: projects sit on tables (title + image), navigation is click-to-focus hotspots, and chess is reduced to a **single background community game (no bot)**. See the new authoritative spec `docs/specs/2026-06-22-garden-portfolio-design.md` (supersedes the 2026-06-20 chess-portfolio spec; engine spec deferred to a later "vs bot" game).
+
+The original Plan 1 (foundation + R3F scene + GLB chess set + director camera + scenery) is built and merged on `master` — much of it (scaffold, coords, modelNormalize, Stage/Scene/Scenery, GLB chess models, IntroGate/BackButton) is **reused**; the openings/cinematic/selector pieces are **replaced**. The user will **supply all 3D models**; build with **primitives** until then. New plan roadmap A–D is in §13 of the new spec; Plan A (garden foundation) is the next thing to write + execute.
+
+---
+
+### ⚠️ Below this line documents the pre-pivot chess-navigation build (historical). The current direction is the garden spec above.
 
 ---
 

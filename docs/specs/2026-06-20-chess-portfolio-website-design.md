@@ -1,7 +1,9 @@
 # Chess Portfolio Website — Design Spec
 
+> ⚠️ **SUPERSEDED (2026-06-22)** by `2026-06-22-garden-portfolio-design.md`. The concept pivoted away from chess-as-navigation to a tilt-shift miniature *garden* where projects sit on tables and chess is a single background community game. Kept for history. The companion engine spec is **deferred**, not deleted (returns with the later "vs bot" game).
+
 **Date:** 2026-06-20
-**Status:** Approved design (pre-implementation-plan)
+**Status:** Superseded
 **Companion spec:** `2026-06-20-chess-engine-training-design.md`
 
 ---
