@@ -29,42 +29,47 @@ export const OpeningSchema = z.object({
 
 export type Opening = z.infer<typeof OpeningSchema>;
 
-// Placeholder entries — replace name/moves/heroPieceId/project with real content later.
+// Five common white openings, each tied to a DISTINCT hero piece so every
+// reveal frames a different model. Pieces don't move, so `camera.targetSquare`
+// is the hero piece's *starting* square; the camera approaches from White's
+// side (azimuth ~180°), close and side-on, and rolls 90°.
+// Project copy is placeholder — replace title/description/links with real
+// content later (the system is fully data-driven).
 export const openings: Opening[] = [
   {
-    id: 'opening-1', name: 'Opening One', eco: 'C60',
+    id: 'ruy-lopez', name: 'Ruy Lopez', eco: 'C60',
     sanMoves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'],
-    heroPieceId: 'white-bishop-5',
-    camera: { targetSquare: 'b5', azimuthDeg: 40, polarDeg: 65, distance: 4 },
-    project: { title: 'Project One', description: 'TODO: describe project one.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
+    heroPieceId: 'white-bishop-5', // f1 light-squared bishop
+    camera: { targetSquare: 'f1', azimuthDeg: 195, polarDeg: 80, distance: 1.8, roll: 90 },
+    project: { title: 'Project One', description: 'TODO: describe this project.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
   },
   {
-    id: 'opening-2', name: 'Opening Two', eco: 'C50',
-    sanMoves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
-    heroPieceId: 'white-bishop-5',
-    camera: { targetSquare: 'c4', azimuthDeg: -35, polarDeg: 60, distance: 4 },
-    project: { title: 'Project Two', description: 'TODO: describe project two.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
-  },
-  {
-    id: 'opening-3', name: 'Opening Three', eco: 'D06',
-    sanMoves: ['d4', 'd5', 'c4'],
-    heroPieceId: 'white-pawn-2',
-    camera: { targetSquare: 'c4', azimuthDeg: 25, polarDeg: 70, distance: 4 },
-    project: { title: 'Project Three', description: 'TODO: describe project three.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
-  },
-  {
-    id: 'opening-4', name: 'Opening Four', eco: 'A15',
-    sanMoves: ['c4', 'Nf6'],
-    heroPieceId: 'white-pawn-2',
-    camera: { targetSquare: 'c4', azimuthDeg: 50, polarDeg: 62, distance: 4.2 },
-    project: { title: 'Project Four', description: 'TODO: describe project four.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
-  },
-  {
-    id: 'opening-5', name: 'Opening Five', eco: 'D02',
+    id: 'london-system', name: 'London System', eco: 'D02',
     sanMoves: ['d4', 'd5', 'Nf3', 'Nf6', 'Bf4'],
-    heroPieceId: 'white-bishop-2',
-    camera: { targetSquare: 'f4', azimuthDeg: -45, polarDeg: 58, distance: 4.2 },
-    project: { title: 'Project Five', description: 'TODO: describe project five.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
+    heroPieceId: 'white-bishop-2', // c1 dark-squared bishop
+    camera: { targetSquare: 'c1', azimuthDeg: 165, polarDeg: 80, distance: 1.8, roll: 90 },
+    project: { title: 'Project Two', description: 'TODO: describe this project.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
+  },
+  {
+    id: 'vienna-game', name: 'Vienna Game', eco: 'C25',
+    sanMoves: ['e4', 'e5', 'Nc3'],
+    heroPieceId: 'white-knight-1', // b1 queen's knight
+    camera: { targetSquare: 'b1', azimuthDeg: 168, polarDeg: 78, distance: 1.8, roll: 90 },
+    project: { title: 'Project Three', description: 'TODO: describe this project.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
+  },
+  {
+    id: 'reti-opening', name: 'Réti Opening', eco: 'A09',
+    sanMoves: ['Nf3', 'd5', 'c4'],
+    heroPieceId: 'white-knight-6', // g1 king's knight
+    camera: { targetSquare: 'g1', azimuthDeg: 192, polarDeg: 78, distance: 1.8, roll: 90 },
+    project: { title: 'Project Four', description: 'TODO: describe this project.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
+  },
+  {
+    id: 'queens-gambit', name: "Queen's Gambit", eco: 'D06',
+    sanMoves: ['d4', 'd5', 'c4'],
+    heroPieceId: 'white-queen-3', // d1 queen
+    camera: { targetSquare: 'd1', azimuthDeg: 180, polarDeg: 78, distance: 2.1, roll: 90 },
+    project: { title: 'Project Five', description: 'TODO: describe this project.', tags: ['placeholder'], links: [{ label: 'Repo', url: 'https://example.com' }] },
   },
 ];
 

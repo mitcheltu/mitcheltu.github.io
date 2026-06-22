@@ -6,6 +6,8 @@ import type * as THREE from 'three';
 // so the smoke test exercises Board + Pieces + lighting. Scene.tsx still mounts
 // <CinematicCamera /> in production.
 vi.mock('./CinematicCamera', () => ({ CinematicCamera: () => null }));
+// Scenery pulls in drei's <Sky>; stub it out for the headless smoke test.
+vi.mock('./Scenery', () => ({ Scenery: () => null }));
 
 // The test renderer has no WebGL/loader; stub useGLTF with a plain three scene.
 vi.mock('@react-three/drei', async () => {
