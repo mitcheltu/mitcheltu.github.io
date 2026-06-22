@@ -1,12 +1,10 @@
 'use client';
 import { useExperience } from '@/state/experienceStore';
 
-// Returns from a selected opening back to the White's-side selector view.
 export function BackButton() {
   const phase = useExperience((s) => s.phase);
   const back = useExperience((s) => s.back);
-  const show =
-    phase === 'OPENING_SELECTED' || phase === 'PLAYING_OPENING' || phase === 'PROJECT_REVEALED';
+  const show = phase === 'PROJECT_FOCUS' || phase === 'CHESS_FOCUS' || phase === 'CHESS_ARCHIVE';
   if (!show) return null;
   return (
     <button
