@@ -1,36 +1,34 @@
 import { create } from 'zustand';
 
-export type Phase =
-  | 'INTRO' | 'IDLE' | 'OPENING_SELECTED' | 'PLAYING_OPENING'
-  | 'PROJECT_REVEALED' | 'COMMUNITY_GAME' | 'ARCHIVE';
+export type Phase = 'INTRO' | 'OVERVIEW' | 'PROJECT_FOCUS' | 'CHESS_FOCUS' | 'CHESS_ARCHIVE';
 
 interface ExperienceState {
   phase: Phase;
-  selectedOpeningId: string | null;
-  /** INTRO establishing shot → settle to White's-side view + show selector. */
+  selectedProjectId: string | null;
+  /** INTRO establishing shot → settle to the garden overview. */
   enter: () => void;
-  /** Pick an opening and begin its camera cinematic. */
-  selectOpening: (id: string) => void;
-  startCinematic: () => void;
-  /** Cinematic camera tween settled → reveal the project panel. */
-  finishCinematic: () => void;
-  enterCommunity: () => void;
-  enterArchive: () => void;
-  /** Deselect: back to the opening selector (IDLE). */
+  /** Focus a project's table and reveal its panel. */
+  focusProject: (id: string) => void;
+  /** Focus the community chess station. */
+  focusChess: () => void;
+  /** Open the chess game archive. */
+  viewArchive: () => void;
+  /** Back out: archive → chess focus; any focus → overview. */
   back: () => void;
   /** Full restart: back to the INTRO establishing shot. */
   reset: () => void;
 }
 
-export const useExperience = create<ExperienceState>((set) => ({
+export const useExperience = create<ExperienceState>((set, get) => ({
   phase: 'INTRO',
-  selectedOpeningId: null,
-  enter: () => set({ phase: 'IDLE' }),
-  selectOpening: (id) => set({ phase: 'PLAYING_OPENING', selectedOpeningId: id }),
-  startCinematic: () => set({ phase: 'PLAYING_OPENING' }),
-  finishCinematic: () => set({ phase: 'PROJECT_REVEALED' }),
-  enterCommunity: () => set({ phase: 'COMMUNITY_GAME' }),
-  enterArchive: () => set({ phase: 'ARCHIVE' }),
-  back: () => set({ phase: 'IDLE', selectedOpeningId: null }),
-  reset: () => set({ phase: 'INTRO', selectedOpeningId: null }),
+  selectedProjectId: null,
+  enter: () => set({ phase: 'OVERVIEW' }),
+  focusProject: (id) => set({ phase: 'PROJECT_FOCUS', selectedProjectId: id }),
+  focusChess: () => set({ phase: 'CHESS_FOCUS', selectedProjectId: null }),
+  viewArchive: () => set({ phase: 'CHESS_ARCHIVE' }),
+  back: () =>
+    set(get().phase === 'CHESS_ARCHIVE'
+      ? { phase: 'CHESS_FOCUS' }
+      : { phase: 'OVERVIEW', selectedProjectId: null }),
+  reset: () => set({ phase: 'INTRO', selectedProjectId: null }),
 }));

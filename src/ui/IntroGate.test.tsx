@@ -10,10 +10,10 @@ describe('IntroGate', () => {
     render(<IntroGate />);
     expect(screen.getByLabelText('Enter the board')).toBeInTheDocument();
   });
-  it('clicking advances INTRO -> IDLE and hides itself', () => {
+  it('clicking advances INTRO -> OVERVIEW and hides itself', () => {
     const { rerender } = render(<IntroGate />);
     fireEvent.click(screen.getByLabelText('Enter the board'));
-    expect(useExperience.getState().phase).toBe('IDLE');
+    expect(useExperience.getState().phase).toBe('OVERVIEW');
     rerender(<IntroGate />);
     expect(screen.queryByLabelText('Enter the board')).not.toBeInTheDocument();
   });

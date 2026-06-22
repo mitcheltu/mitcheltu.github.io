@@ -6,39 +6,47 @@ const s = () => useExperience.getState();
 describe('experienceStore', () => {
   beforeEach(() => s().reset());
 
-  it('starts at the INTRO establishing shot with no selection', () => {
+  it('starts at INTRO with no project selected', () => {
     expect(s().phase).toBe('INTRO');
-    expect(s().selectedOpeningId).toBeNull();
+    expect(s().selectedProjectId).toBeNull();
   });
-  it('enter() advances INTRO -> IDLE', () => {
+  it('enter() advances INTRO -> OVERVIEW', () => {
     s().enter();
-    expect(s().phase).toBe('IDLE');
+    expect(s().phase).toBe('OVERVIEW');
   });
-  it('selectOpening moves into the cinematic and records id', () => {
+  it('focusProject moves to PROJECT_FOCUS and records id', () => {
     s().enter();
-    s().selectOpening('opening-1');
-    expect(s().phase).toBe('PLAYING_OPENING');
-    expect(s().selectedOpeningId).toBe('opening-1');
+    s().focusProject('p1');
+    expect(s().phase).toBe('PROJECT_FOCUS');
+    expect(s().selectedProjectId).toBe('p1');
   });
-  it('finishCinematic reaches PROJECT_REVEALED', () => {
+  it('focusChess moves to CHESS_FOCUS and clears project', () => {
     s().enter();
-    s().selectOpening('opening-1');
-    s().finishCinematic();
-    expect(s().phase).toBe('PROJECT_REVEALED');
+    s().focusProject('p1');
+    s().focusChess();
+    expect(s().phase).toBe('CHESS_FOCUS');
+    expect(s().selectedProjectId).toBeNull();
   });
-  it('back from PROJECT_REVEALED returns to IDLE and clears selection', () => {
+  it('viewArchive then back returns to CHESS_FOCUS', () => {
     s().enter();
-    s().selectOpening('opening-1');
-    s().finishCinematic();
+    s().focusChess();
+    s().viewArchive();
+    expect(s().phase).toBe('CHESS_ARCHIVE');
     s().back();
-    expect(s().phase).toBe('IDLE');
-    expect(s().selectedOpeningId).toBeNull();
+    expect(s().phase).toBe('CHESS_FOCUS');
   });
-  it('reset returns to INTRO and clears selection', () => {
+  it('back from PROJECT_FOCUS returns to OVERVIEW and clears selection', () => {
     s().enter();
-    s().selectOpening('opening-1');
+    s().focusProject('p1');
+    s().back();
+    expect(s().phase).toBe('OVERVIEW');
+    expect(s().selectedProjectId).toBeNull();
+  });
+  it('reset returns to INTRO', () => {
+    s().enter();
+    s().focusProject('p1');
     s().reset();
     expect(s().phase).toBe('INTRO');
-    expect(s().selectedOpeningId).toBeNull();
+    expect(s().selectedProjectId).toBeNull();
   });
 });
