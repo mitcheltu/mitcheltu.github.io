@@ -16,6 +16,22 @@ const INTRO_POSE: Pose = [11, 6, 13, 0, 0, 0];
 const IDLE_POSE: Pose = [0, 9, -7.5, 0, 0, 0.5];
 // Height we frame a piece around (roughly mid-piece).
 const PIECE_FRAME_Y = 0.5;
+// Default camera roll for an opening reveal: 90° so the piece lies across the
+// frame (its top→bottom runs screen left→right). Per-opening keyframes may
+// override via `roll`.
+const DEFAULT_OPENING_ROLL = 90;
+
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Camera up-vector that produces a given roll about the view axis. Rotating the
+ * world-up around the (position→target) direction rotates the rendered image by
+ * exactly that angle, regardless of how steep the shot is.
+ */
+function upForRoll(pose: Pose, rollDeg: number): THREE.Vector3 {
+  const dir = new THREE.Vector3(pose[3] - pose[0], pose[4] - pose[1], pose[5] - pose[2]).normalize();
+  return WORLD_UP.clone().applyAxisAngle(dir, THREE.MathUtils.degToRad(rollDeg));
+}
 
 /** Convert an opening's spherical keyframe (around its hero square) to a Pose. */
 function poseFromKeyframe(targetSquare: string, azimuthDeg: number, polarDeg: number, distance: number): Pose {
@@ -60,13 +76,21 @@ export function CinematicCamera() {
     const c = controls.current;
     if (!c) return;
 
+    // Apply (or clear) the camera roll before the move so the framing is right.
+    const setUp = (up: THREE.Vector3) => {
+      c.camera.up.copy(up);
+      c.updateCameraUp();
+    };
+
     if (phase === 'INTRO') {
+      setUp(WORLD_UP);
       // Snap to the establishing shot on first mount, no transition.
       c.setLookAt(...INTRO_POSE, didIntro.current);
       didIntro.current = true;
       return;
     }
     if (phase === 'IDLE') {
+      setUp(WORLD_UP);
       c.setLookAt(...IDLE_POSE, true);
       return;
     }
@@ -75,6 +99,7 @@ export function CinematicCamera() {
       const pose = poseFromKeyframe(
         camera.targetSquare, camera.azimuthDeg, camera.polarDeg, camera.distance,
       );
+      setUp(upForRoll(pose, camera.roll ?? DEFAULT_OPENING_ROLL));
       const settled = c.setLookAt(...pose, true);
       if (phase === 'PLAYING_OPENING') settled.then(() => finishCinematic());
     }
