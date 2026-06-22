@@ -8,10 +8,21 @@
 
 ## 1. Purpose
 
-A personal portfolio built around a high-resolution, interactive 3D chess scene. Each of ~5 projects is represented by a **white opening**. Selecting an opening plays a cinematic: the relevant piece is thrust forward into its opening square while an orbital camera rotates and zooms onto the side of that piece, where a project panel is revealed. Each opening also hosts a **shared, persistent community game** against a custom-trained chess engine: any visitor can contribute **one move per page-load**, the bot replies, and the game persists across all visitors until it ends — then that opening's game resets and is kept in a **per-opening archive** of past games.
+A personal portfolio built around a high-resolution 3D chess scene set in nature. Each of ~5 projects is represented by a **white opening**. Selecting an opening plays a cinematic: the relevant piece is thrust forward into its opening square while the camera dollies and zooms onto the side of that piece — framing it so it fills most of the view — where a project panel is revealed. Each opening also hosts a **shared, persistent community game** against a custom-trained chess engine: any visitor can contribute **one move per page-load**, the bot replies, and the game persists across all visitors until it ends — then that opening's game resets and is kept in a **per-opening archive** of past games.
+
+### Camera & entry experience (director-controlled, non-interactive)
+The camera is **fully director-controlled — the user can never orbit, pan, or zoom it themselves.** The experience is a guided sequence of framed shots:
+1. **Establishing shot:** the page opens on the chess set seen **from a distance, at a low three-quarter angle**, nestled in its natural surroundings. No UI chrome yet.
+2. **Approach:** a single click (anywhere on the scene) dollies the camera in and settles into a **top-down-ish view from White's side** of the board, as if a player seated at White is looking down at their pieces. The opening selector buttons then fade in.
+3. **Opening cinematic:** choosing an opening tweens the camera to the **side of that opening's hero piece**, zooming close so the piece dominates the frame, with the project panel revealed alongside it.
+
+There is intentionally **no idle auto-orbit** — shots are static once settled; all camera motion is a deliberate tween between these scripted states.
+
+### Environment & ambiance (vision — later visual pass)
+The board sits in a small **natural diorama** rather than a void: greenery/terrain around the board, **little bugs crawling** across the board and ground, and **birds flying in the distance**. These are atmospheric, non-interactive details that reinforce the "garden chess table" mood. Scope/perf of the nature layer is a later visual pass; the foundation just needs the scene composed so this can be layered in (ground plane, distance fog/skybox, room for instanced critters).
 
 ### Success criteria
-- Loads to an interactive orbiting board on a modern laptop in < 4s on a warm cache; first meaningful 3D frame < 2s.
+- Loads to the distant establishing shot of the board in nature on a modern laptop in < 4s on a warm cache; first meaningful 3D frame < 2s.
 - Each opening cinematic reads as deliberate and "filmic" — synchronized piece motion + camera move, no jank, ~3–5s.
 - Project content is data-driven: adding/editing an opening+project is an array edit, no scene surgery.
 - The community board is authoritative and race-free: concurrent submissions resolve cleanly (first valid move wins), and the bot's reply is consistent for everyone.
@@ -88,10 +99,11 @@ A single **persistent** scene; we never tear down and rebuild the board between 
 State held in Zustand (`useExperienceStore`). Single enum drives both the 3D scene and the overlay.
 
 ```
-IDLE ──select opening──▶ OPENING_SELECTED ──▶ PLAYING_OPENING ──(timeline done)──▶ PROJECT_REVEALED
-  ▲                                                                                      │
-  └───────────────── back / deselect ◀──────────────────────────────────────────────────┘
-                                                                                          │
+INTRO ──click──▶ IDLE ──select opening──▶ OPENING_SELECTED ──▶ PLAYING_OPENING ──(timeline done)──▶ PROJECT_REVEALED
+         ▲         ▲                                                                                     │
+         │         └───────────────── back / deselect ◀─────────────────────────────────────────────────┘
+         └─ (back to establishing shot, optional)                                                         │
+                                                                                                          │
 PROJECT_REVEALED ──"Contribute a move"──▶ COMMUNITY_GAME ──"View past games"──▶ ARCHIVE
                           ▲                       │                               │
                           └───────────────────────┴───────────────────────────────┘ (back)
@@ -99,8 +111,9 @@ PROJECT_REVEALED ──"Contribute a move"──▶ COMMUNITY_GAME ──"View p
 
 | State | Camera | Pieces | Overlay |
 |---|---|---|---|
-| `IDLE` | slow auto-orbit around board center | resting at start position | opening selector (5 entries) |
-| `OPENING_SELECTED` | begin ease toward keyframe | — | selector dims |
+| `INTRO` | distant low three-quarter establishing shot of the set in nature; static | resting at start position | none (a subtle "click to enter" hint allowed) |
+| `IDLE` | settled top-down-ish view from **White's side**; static, non-interactive | resting at start position | opening selector (5 entries) |
+| `OPENING_SELECTED` | begin ease toward keyframe | — | selector fades out |
 | `PLAYING_OPENING` | dolly + rotate to hero piece side (synced to move) | hero piece tweens along move path | none (or subtle title) |
 | `PROJECT_REVEALED` | settled on hero piece side | hero piece in place | project panel + "Contribute a move" / "Past games" |
 | `COMMUNITY_GAME` | playing camera (gentle top-angled orbit, locked tilt) | live shared board from server FEN | turn/status, "your move" or "you've moved — reload", live move feed, link to archive |
@@ -249,7 +262,8 @@ rate_limits (
 - **Render budget:** clamp `dpr` to `[1, 1.75]`; `frameloop="demand"` during `IDLE`/`PROJECT_REVEALED` where motion is minimal; instanced pawns; contact shadows over full shadow maps on low-end.
 - **Network/realtime:** subscribe to realtime only for the currently-viewed opening's game; unsubscribe on navigation. Optimistic UI on submit, reconciled by the server response.
 - **Reduced motion:** `prefers-reduced-motion` → skip cinematic tweens, hard-cut camera to keyframe and reveal panel.
-- **Mobile / low-end:** detect via GPU tier (`detect-gpu`); drop post-processing, lower shadow res, reduce DPR; touch input for orbit + tap-to-move.
+- **Mobile / low-end:** detect via GPU tier (`detect-gpu`); drop post-processing, lower shadow res, reduce DPR. The camera is director-controlled (no orbit gesture); a tap advances INTRO→IDLE and selects openings.
+- **Camera input:** user camera control (orbit/pan/zoom/dolly) is **disabled** in all states — the camera only moves via scripted tweens. The rig stays mounted (for tweening) but with all input gestures turned off.
 - **Accessibility:** all project content exists as real DOM (keyboard-navigable, screen-reader friendly); openings selectable via a standard list, not only via 3D; respect focus order.
 - **SEO:** project text server-rendered in DOM overlay; per-project metadata.
 
