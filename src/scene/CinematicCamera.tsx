@@ -3,13 +3,16 @@ import { useEffect, useRef } from 'react';
 import { CameraControls } from '@react-three/drei';
 import CameraControlsImpl from 'camera-controls';
 import { useExperience } from '@/state/experienceStore';
+import { useChessStore } from '@/state/chessStore';
 import { getProject } from '@/data/projects';
-import { INTRO_POSE, OVERVIEW_POSE, CHESS_POSE, focusPoseForTable } from './cameraPoses';
+import { sideToMove, START_FEN } from '@/lib/chessGame';
+import { INTRO_POSE, OVERVIEW_POSE, chessPose, focusPoseForTable } from './cameraPoses';
 
 export function CinematicCamera() {
   const controls = useRef<CameraControls>(null);
   const phase = useExperience((s) => s.phase);
   const selectedProjectId = useExperience((s) => s.selectedProjectId);
+  const chessFen = useChessStore((s) => s.game?.fen ?? START_FEN);
   const didIntro = useRef(false);
 
   // Lock out all user camera input — director-controlled only.
@@ -37,11 +40,11 @@ export function CinematicCamera() {
       const { table } = getProject(selectedProjectId);
       c.setLookAt(...focusPoseForTable(table.position, table.rotationY ?? 0), true);
     } else if (phase === 'CHESS_FOCUS' || phase === 'CHESS_ARCHIVE') {
-      c.setLookAt(...CHESS_POSE, true);
+      c.setLookAt(...chessPose(sideToMove(chessFen)), true);
     } else {
       c.setLookAt(...OVERVIEW_POSE, true); // OVERVIEW
     }
-  }, [phase, selectedProjectId]);
+  }, [phase, selectedProjectId, chessFen]);
 
   return <CameraControls ref={controls} makeDefault />;
 }

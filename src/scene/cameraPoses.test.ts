@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { OVERVIEW_POSE, INTRO_POSE, CHESS_POSE, focusPoseForTable } from './cameraPoses';
+import { OVERVIEW_POSE, INTRO_POSE, chessPose, focusPoseForTable } from './cameraPoses';
 
 describe('cameraPoses', () => {
   it('exposes 6-number intro/overview/chess poses', () => {
-    for (const p of [INTRO_POSE, OVERVIEW_POSE, CHESS_POSE]) expect(p).toHaveLength(6);
+    for (const p of [INTRO_POSE, OVERVIEW_POSE, chessPose('w'), chessPose('b')]) expect(p).toHaveLength(6);
+  });
+  it('frames white and black from opposite sides of the station', () => {
+    expect(chessPose('w')[2]).toBeLessThan(3); // camera south of the station
+    expect(chessPose('b')[2]).toBeGreaterThan(3); // camera north of the station
   });
   it('focusPoseForTable looks at the table top and sits in front of+above it', () => {
     const p = focusPoseForTable([2, 0, 1]);

@@ -7,7 +7,16 @@ const FOCUS_OFFSET = { x: 0, y: 1.1, z: 2.0 };
 
 export const INTRO_POSE: Pose = [11, 7, 13, 0, 0.5, 0];
 export const OVERVIEW_POSE: Pose = [0, 9, 8.5, 0, 0.3, 0];
-export const CHESS_POSE: Pose = [0, 3.2, 5.2, 0, 0.4, 3]; // chess station sits at z=+3
+
+// The chess station sits at z=+3. White's pieces are toward -Z, black's toward
+// +Z. The camera frames from the side of whoever is on move.
+const CHESS_TARGET: [number, number, number] = [0, 0.4, 3];
+export const CHESS_POSE_WHITE: Pose = [0, 3.0, 0.6, ...CHESS_TARGET]; // south, look +Z
+export const CHESS_POSE_BLACK: Pose = [0, 3.0, 5.4, ...CHESS_TARGET]; // north, look -Z
+
+export function chessPose(sideToMove: 'w' | 'b'): Pose {
+  return sideToMove === 'w' ? CHESS_POSE_WHITE : CHESS_POSE_BLACK;
+}
 
 export function focusPoseForTable(
   position: [number, number, number],
