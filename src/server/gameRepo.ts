@@ -1,4 +1,5 @@
 import { seedGame, applyMove, type ActiveGame, type ArchivedGame, type MoveInput } from './gameTransition';
+import { SupabaseGameRepository } from './supabaseGameRepo';
 
 export type SubmitResult =
   | { ok: true; game: ActiveGame }
@@ -37,7 +38,10 @@ let singleton: GameRepository | null = null;
 
 export function getGameRepo(): GameRepository {
   if (singleton) return singleton;
-  // Supabase wiring (Task 9) selects SupabaseGameRepository when env is set.
-  singleton = new InMemoryGameRepository();
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    singleton = new SupabaseGameRepository();
+  } else {
+    singleton = new InMemoryGameRepository();
+  }
   return singleton;
 }
