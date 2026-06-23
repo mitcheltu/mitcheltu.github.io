@@ -22,6 +22,8 @@ export function useChessGame(active: boolean) {
 
   useEffect(() => {
     if (!active) return;
+    // refresh() only setState()s after its awaited fetch, not synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
     timer.current = setInterval(refresh, POLL_MS);
     return () => { if (timer.current) clearInterval(timer.current); };
