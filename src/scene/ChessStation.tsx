@@ -15,11 +15,9 @@ export function ChessStation() {
       data-chess-station
       onClick={(e) => { e.stopPropagation(); focusChess(); }}
     >
-      {/* plinth */}
-      <mesh position={[0, -0.15, 0]} receiveShadow>
-        <boxGeometry args={[8.4 * SCALE, 0.3, 8.4 * SCALE]} />
-        <meshStandardMaterial color="#6b441f" />
-      </mesh>
+      {/* No plinth: the board model has its own base/frame, and a box here
+          would sit coplanar with the playing surface (z-fighting hides the
+          tiles). Add a stand later sized to sit clearly *below* the board. */}
       <group scale={SCALE}>
         <Board />
         <Pieces pieces={startPosition} />
