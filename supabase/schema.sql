@@ -23,3 +23,9 @@ create table if not exists moves (
 
 create index if not exists moves_game_idx on moves(game_id, ply);
 create index if not exists games_active_idx on games(status, started_at desc);
+
+-- Row Level Security: enable it and add NO policies. The app talks to these
+-- tables only from the server with the service-role key, which BYPASSES RLS;
+-- with RLS on and no policies, anon/authenticated keys are denied all access.
+alter table games enable row level security;
+alter table moves enable row level security;

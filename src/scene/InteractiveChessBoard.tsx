@@ -38,7 +38,9 @@ export function InteractiveChessBoard() {
   const dragRef = useRef<THREE.Group>(null);
   const fen = game?.fen ?? START_FEN;
   const status = game?.status ?? 'active';
-  const interactive = phase === 'CHESS_FOCUS' && !movedThisLoad && !pending && status === 'active';
+  // Draggable while focused and not yet committed — including while a move is
+  // pending, so the player can re-drag the same piece to a different square.
+  const interactive = phase === 'CHESS_FOCUS' && !movedThisLoad && status === 'active';
 
   const [selectedFrom, setSelectedFrom] = useState<string | null>(null);
   const fromRef = useRef<string | null>(null);
@@ -104,11 +106,15 @@ export function InteractiveChessBoard() {
   const startDrag = (from: string) => (e: ThreeEvent<PointerEvent>) => {
     if (!interactive) return; // let the click bubble to focus the station
     e.stopPropagation();
+    // If re-grabbing a piece that already has a pending move, lift it from where
+    // it's previewed (the pending target) and clear the pending move.
+    const startSq = pending && pending.from === from ? pending.to : from;
+    if (pending) setPending(null);
     select(from);
     returning.current = null;
-    bob.current.copy(vec(from));
+    bob.current.copy(vec(startSq));
     vel.current.set(0, 0, 0);
-    anchor.current.copy(vec(from)).setY(DRAG_LIFT);
+    anchor.current.copy(vec(startSq)).setY(DRAG_LIFT);
     setDragging(true);
   };
 

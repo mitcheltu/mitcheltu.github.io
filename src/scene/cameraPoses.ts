@@ -10,9 +10,9 @@ export const OVERVIEW_POSE: Pose = [0, 9, 8.5, 0, 0.3, 0];
 
 // The chess station sits at z=+3. White's pieces are toward -Z, black's toward
 // +Z. The camera frames from the side of whoever is on move.
-const CHESS_TARGET: [number, number, number] = [0, 0.4, 3];
-export const CHESS_POSE_WHITE: Pose = [0, 3.0, 0.6, ...CHESS_TARGET]; // south, look +Z
-export const CHESS_POSE_BLACK: Pose = [0, 3.0, 5.4, ...CHESS_TARGET]; // north, look -Z
+const CHESS_TARGET: [number, number, number] = [0, 0.3, 3];
+export const CHESS_POSE_WHITE: Pose = [0, 4.6, -1.6, ...CHESS_TARGET]; // south, look +Z
+export const CHESS_POSE_BLACK: Pose = [0, 4.6, 7.6, ...CHESS_TARGET]; // north, look -Z
 
 export function chessPose(sideToMove: 'w' | 'b'): Pose {
   return sideToMove === 'w' ? CHESS_POSE_WHITE : CHESS_POSE_BLACK;

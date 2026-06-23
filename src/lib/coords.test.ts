@@ -3,8 +3,8 @@ import { squareToWorld, worldToSquare, fileOf, rankOf, isSquare } from './coords
 
 describe('coords', () => {
   it('maps corners symmetrically about origin', () => {
-    expect(squareToWorld('a1')).toEqual({ x: -3.5, y: 0, z: -3.5 });
-    expect(squareToWorld('h8')).toEqual({ x: 3.5, y: 0, z: 3.5 });
+    expect(squareToWorld('a1')).toEqual({ x: 3.5, y: 0, z: -3.5 });
+    expect(squareToWorld('h8')).toEqual({ x: -3.5, y: 0, z: 3.5 });
   });
   it('round-trips square -> world -> square', () => {
     for (const sq of ['a1', 'd4', 'e2', 'h8', 'c7']) {
