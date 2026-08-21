@@ -1,5 +1,11 @@
 # Custom Chess Engine — Training & Integration Design Spec
 
+> **⚠️ SUPERSEDED — 2026-08-20.** This spec described a Rust→WASM NNUE engine with
+> alpha-beta search, running **server-side** inside the community game's move endpoint.
+> The community game has been removed, and the engine is now a **policy-value network
+> with MCTS running in the browser**. See
+> `2026-08-20-chess-policy-value-engine-design.md`. Kept for history; do not implement.
+
 **Date:** 2026-06-20
 **Status:** Approved design (pre-implementation-plan)
 **Companion spec:** `2026-06-20-chess-portfolio-website-design.md`
