@@ -38,6 +38,12 @@ yarn-error.log*
 # vercel
 .vercel
 
+# brainstorming visual companion
+.superpowers/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# onnxruntime WASM binaries, copied from node_modules by scripts/copy-ort-wasm.mjs
+/public/ort/
