@@ -1,20 +1,9 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+import type { Metadata } from 'next';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "Chess Portfolio",
-  description: "Projects as chess openings.",
+  title: 'Mitchel Tu — Software Engineering & Applied AI',
+  description: 'Mitchel Tu’s portfolio: software engineering, applied AI, autonomous systems, and public projects. UC Irvine, B.S. Software Engineering, expected June 2028.',
 };
 
 export default function RootLayout({
@@ -25,9 +14,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className="antialiased"
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
