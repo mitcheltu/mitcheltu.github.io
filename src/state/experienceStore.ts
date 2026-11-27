@@ -1,34 +1,54 @@
 import { create } from 'zustand';
+import type { InteractionTarget } from '@/scene/worldLayout';
 
-export type Phase = 'INTRO' | 'OVERVIEW' | 'PROJECT_FOCUS' | 'CHESS_FOCUS' | 'CHESS_ARCHIVE';
+// Phases of the 3D world.
+//
+// This used to be a navigation state machine — the camera flew between project
+// tables and the store recorded which project you had "selected". Projects live
+// on the landing page now, so the store only tracks whether the player is
+// walking around or has sat down at something.
+//
+//   GATE      — waiting for the click that grants pointer lock
+//   EXPLORING — first person, walking
+//   FOCUS_*   — sat down at an interactable; pointer lock released
+
+export type Phase =
+  | 'GATE'
+  | 'EXPLORING'
+  | 'FOCUS_CHESS'
+  | 'FOCUS_POND'
+  | 'FOCUS_TRACK';
+
+const FOCUS_PHASE: Record<InteractionTarget, Phase> = {
+  chess: 'FOCUS_CHESS',
+  pond: 'FOCUS_POND',
+  track: 'FOCUS_TRACK',
+};
+
+/** True while the player is sat at something rather than walking. */
+export function isFocused(phase: Phase): boolean {
+  return phase !== 'GATE' && phase !== 'EXPLORING';
+}
 
 interface ExperienceState {
   phase: Phase;
-  selectedProjectId: string | null;
-  /** INTRO establishing shot → settle to the garden overview. */
+  /** Which interactable the player is at, or null while walking. */
+  focused: InteractionTarget | null;
+  /** Leave the entry gate and start walking. */
   enter: () => void;
-  /** Focus a project's table and reveal its panel. */
-  focusProject: (id: string) => void;
-  /** Focus the community chess station. */
-  focusChess: () => void;
-  /** Open the chess game archive. */
-  viewArchive: () => void;
-  /** Back out: archive → chess focus; any focus → overview. */
+  /** Sit down at an interactable. */
+  focus: (target: InteractionTarget) => void;
+  /** Stand up and go back to walking. */
   back: () => void;
-  /** Full restart: back to the INTRO establishing shot. */
+  /** Full restart, back to the entry gate. */
   reset: () => void;
 }
 
-export const useExperience = create<ExperienceState>((set, get) => ({
-  phase: 'INTRO',
-  selectedProjectId: null,
-  enter: () => set({ phase: 'OVERVIEW' }),
-  focusProject: (id) => set({ phase: 'PROJECT_FOCUS', selectedProjectId: id }),
-  focusChess: () => set({ phase: 'CHESS_FOCUS', selectedProjectId: null }),
-  viewArchive: () => set({ phase: 'CHESS_ARCHIVE' }),
-  back: () =>
-    set(get().phase === 'CHESS_ARCHIVE'
-      ? { phase: 'CHESS_FOCUS' }
-      : { phase: 'OVERVIEW', selectedProjectId: null }),
-  reset: () => set({ phase: 'INTRO', selectedProjectId: null }),
+export const useExperience = create<ExperienceState>((set) => ({
+  phase: 'GATE',
+  focused: null,
+  enter: () => set({ phase: 'EXPLORING', focused: null }),
+  focus: (target) => set({ phase: FOCUS_PHASE[target], focused: target }),
+  back: () => set({ phase: 'EXPLORING', focused: null }),
+  reset: () => set({ phase: 'GATE', focused: null }),
 }));

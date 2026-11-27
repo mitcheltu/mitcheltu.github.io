@@ -1,32 +1,67 @@
+import { CHESS, POND, TRACK_START, TRACK_LENGTH } from './worldLayout';
+import { groundHeight, EYE_HEIGHT } from './player/terrain';
+
+// Fixed camera poses for the moments the player sits down at something.
+//
+// This file used to hold the whole navigation system — flight paths between
+// project tables, an overview shot, an intro establishing shot. First person
+// replaced all of that: while walking, the camera *is* the player. Only the
+// seated framings survive.
+
+/** [camX, camY, camZ, targetX, targetY, targetZ] */
 export type Pose = [number, number, number, number, number, number];
 
-// Tabletop height we frame project tables around.
-const TABLE_TOP_Y = 0.6;
-// Camera offset from a focused table (in front +Z and above), pre-rotation.
-const FOCUS_OFFSET = { x: 0, y: 1.1, z: 2.0 };
+/** Height of a tabletop above its patch of ground. Matches Table.tsx. */
+const TABLE_TOP = 1.0;
 
-export const INTRO_POSE: Pose = [11, 7, 13, 0, 0.5, 0];
-export const OVERVIEW_POSE: Pose = [0, 9, 8.5, 0, 0.3, 0];
+/** How far back and up a seated camera sits from what it is looking at. */
+const SEAT_BACK = 1.6;
+const SEAT_UP = 1.45;
 
-// The chess station sits at z=+3. White's pieces are toward -Z, black's toward
-// +Z. The camera frames from the side of whoever is on move.
-const CHESS_TARGET: [number, number, number] = [0, 0.3, 3];
-export const CHESS_POSE_WHITE: Pose = [0, 4.6, -1.6, ...CHESS_TARGET]; // south, look +Z
-export const CHESS_POSE_BLACK: Pose = [0, 4.6, 7.6, ...CHESS_TARGET]; // north, look -Z
+const chessTargetY = groundHeight(CHESS.x, CHESS.z) + TABLE_TOP + 0.05;
 
-export function chessPose(sideToMove: 'w' | 'b'): Pose {
-  return sideToMove === 'w' ? CHESS_POSE_WHITE : CHESS_POSE_BLACK;
+/**
+ * Framed from the player's own side of the board.
+ *
+ * This used to follow the side *on move*, back when the board was a shared
+ * community game with no seat of your own. In a match against the engine you
+ * have a colour, and the camera swinging to the far side every time the engine
+ * thought would be seasickness rather than framing.
+ */
+export function chessPose(playerColor: 'w' | 'b'): Pose {
+  // White's pieces face -Z, so White sits on the +Z side of the board.
+  const dir = playerColor === 'w' ? 1 : -1;
+  return [
+    CHESS.x,
+    chessTargetY + SEAT_UP,
+    CHESS.z + SEAT_BACK * dir,
+    CHESS.x,
+    chessTargetY,
+    CHESS.z,
+  ];
 }
 
-export function focusPoseForTable(
-  position: [number, number, number],
-  rotationY = 0,
-): Pose {
-  const [tx, , tz] = position;
-  const cos = Math.cos(rotationY);
-  const sin = Math.sin(rotationY);
-  // Rotate the (x,z) offset around Y so the camera frames the table's facing.
-  const ox = FOCUS_OFFSET.x * cos + FOCUS_OFFSET.z * sin;
-  const oz = -FOCUS_OFFSET.x * sin + FOCUS_OFFSET.z * cos;
-  return [tx + ox, TABLE_TOP_Y + FOCUS_OFFSET.y, tz + oz, tx, TABLE_TOP_Y, tz];
+export const POND_POSE: Pose = (() => {
+  const y = groundHeight(POND.x, POND.z);
+  return [POND.x, y + 2.5, POND.z + 4.2, POND.x, y - 0.2, POND.z];
+})();
+
+/** Yaw that faces straight down the track (+X).
+ *
+ *  three.js forward is (-sin yaw, 0, -cos yaw), so +X needs yaw = -PI/2. */
+export const TRACK_YAW = -Math.PI / 2;
+
+/** Where the runner's eyes are at `progress` (0…1) along the course.
+ *
+ *  The sprint is run in first person: you feel speed from inside your own head,
+ *  not from a camera watching you, and the wind and bob only read as effort if
+ *  they are happening to *you*. */
+export function trackEye(progress: number): { x: number; y: number; z: number } {
+  const t = Math.min(1, Math.max(0, progress));
+  const x = TRACK_START.x + TRACK_LENGTH * t;
+  return {
+    x,
+    y: groundHeight(x, TRACK_START.z) + EYE_HEIGHT,
+    z: TRACK_START.z,
+  };
 }

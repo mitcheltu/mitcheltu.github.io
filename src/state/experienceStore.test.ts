@@ -1,52 +1,63 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useExperience } from './experienceStore';
+import { useExperience, isFocused, type Phase } from './experienceStore';
 
-const s = () => useExperience.getState();
+const get = () => useExperience.getState();
 
-describe('experienceStore', () => {
-  beforeEach(() => s().reset());
+beforeEach(() => get().reset());
 
-  it('starts at INTRO with no project selected', () => {
-    expect(s().phase).toBe('INTRO');
-    expect(s().selectedProjectId).toBeNull();
+describe('experience store', () => {
+  it('starts at the entry gate', () => {
+    expect(get().phase).toBe('GATE');
+    expect(get().focused).toBeNull();
   });
-  it('enter() advances INTRO -> OVERVIEW', () => {
-    s().enter();
-    expect(s().phase).toBe('OVERVIEW');
+
+  it('enters the world', () => {
+    get().enter();
+    expect(get().phase).toBe('EXPLORING');
   });
-  it('focusProject moves to PROJECT_FOCUS and records id', () => {
-    s().enter();
-    s().focusProject('p1');
-    expect(s().phase).toBe('PROJECT_FOCUS');
-    expect(s().selectedProjectId).toBe('p1');
+
+  it('focuses each interactable', () => {
+    get().enter();
+    get().focus('chess');
+    expect(get().phase).toBe('FOCUS_CHESS');
+    expect(get().focused).toBe('chess');
+
+    get().focus('pond');
+    expect(get().phase).toBe('FOCUS_POND');
+
+    get().focus('track');
+    expect(get().phase).toBe('FOCUS_TRACK');
   });
-  it('focusChess moves to CHESS_FOCUS and clears project', () => {
-    s().enter();
-    s().focusProject('p1');
-    s().focusChess();
-    expect(s().phase).toBe('CHESS_FOCUS');
-    expect(s().selectedProjectId).toBeNull();
+
+  it('backs out of a focus to walking', () => {
+    get().enter();
+    get().focus('pond');
+    get().back();
+    expect(get().phase).toBe('EXPLORING');
+    expect(get().focused).toBeNull();
   });
-  it('viewArchive then back returns to CHESS_FOCUS', () => {
-    s().enter();
-    s().focusChess();
-    s().viewArchive();
-    expect(s().phase).toBe('CHESS_ARCHIVE');
-    s().back();
-    expect(s().phase).toBe('CHESS_FOCUS');
+
+  it('resets to the gate from anywhere', () => {
+    get().enter();
+    get().focus('track');
+    get().reset();
+    expect(get().phase).toBe('GATE');
+    expect(get().focused).toBeNull();
   });
-  it('back from PROJECT_FOCUS returns to OVERVIEW and clears selection', () => {
-    s().enter();
-    s().focusProject('p1');
-    s().back();
-    expect(s().phase).toBe('OVERVIEW');
-    expect(s().selectedProjectId).toBeNull();
+});
+
+describe('isFocused', () => {
+  it('is false while walking or gated', () => {
+    expect(isFocused('GATE')).toBe(false);
+    expect(isFocused('EXPLORING')).toBe(false);
   });
-  it('reset returns to INTRO', () => {
-    s().enter();
-    s().focusProject('p1');
-    s().reset();
-    expect(s().phase).toBe('INTRO');
-    expect(s().selectedProjectId).toBeNull();
+
+  it('is true for every seated phase', () => {
+    const seated: Phase[] = [
+      'FOCUS_CHESS',
+      'FOCUS_POND',
+      'FOCUS_TRACK',
+    ];
+    for (const p of seated) expect(isFocused(p)).toBe(true);
   });
 });

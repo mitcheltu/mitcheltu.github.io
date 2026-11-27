@@ -1,24 +1,39 @@
 'use client';
-import { EffectComposer, DepthOfField, HueSaturation } from '@react-three/postprocessing';
+import { useMemo } from 'react';
+import { EffectComposer } from '@react-three/postprocessing';
+import { PixelateEffect } from './PixelateEffect';
+import { clarityForPhase, type PixelParams } from './pixelParams';
+import { useExperience } from '@/state/experienceStore';
 
-// Tilt-shift miniature look: focus on the garden centre and blur only the
-// far foreground/background, plus a slight saturation pop.
+// The world's entire post-processing stack: one custom pass.
 //
-// Tuning knobs (all on <DepthOfField>):
-//   target      — world point kept sharp ([x,y,z]); aim at the garden centre.
-//   focalLength — width of the in-focus band; LARGER = more of the scene sharp.
-//   bokehScale  — blur strength; LOWER = subtler. Set to 0 to disable blur.
-//   height      — internal resolution of the effect (perf vs quality).
-export function PostFX() {
+// This has been through two predecessors. A tilt-shift depth-of-field sold a
+// miniature-diorama look that the first-person rework abandoned — and blurring
+// the top and bottom of the frame is actively hostile once the camera is a
+// person's eyes. An abstract colour-blotch pass replaced it and was, in turn,
+// too busy to look through while walking.
+//
+// The filter steps aside where it would fight legibility: sitting down at the
+// chess board eases it away entirely, because reading the board is the whole
+// reason to be there. See CLARITY_BY_PHASE in pixelParams.
+
+export function PostFX({ params }: { params?: Partial<PixelParams> }) {
+  // Rebuilding the Effect would recompile the shader, so it is memoised.
+  //
+  // The phase is read through a getter rather than a subscription: the effect
+  // eases itself every frame inside update(), so React never needs to re-render
+  // when focus changes, and nothing here mutates the memoised value.
+  const effect = useMemo(
+    () =>
+      new PixelateEffect(params, () =>
+        clarityForPhase(useExperience.getState().phase),
+      ),
+    [params],
+  );
+
   return (
     <EffectComposer>
-      <DepthOfField
-        target={[0, 0.3, 1.2]}
-        focalLength={0.4}
-        bokehScale={0.5}
-        height={480}
-      />
-      <HueSaturation saturation={0.15} />
+      <primitive object={effect} />
     </EffectComposer>
   );
 }
