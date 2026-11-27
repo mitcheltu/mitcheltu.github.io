@@ -5,6 +5,7 @@ import { distanceToPaths } from './forestPaths';
 import { isOnTrack } from './treeLayout';
 import { CHESS, POND, SPAWN } from './worldLayout';
 import { ForestInstances, type PlantPlacement } from './ForestInstances';
+import { asset } from '@/lib/asset';
 
 function makeRandom() {
   let seed = 8174;
@@ -27,7 +28,7 @@ export function ForestFloor() {
     return { ferns, shrubs };
   }, []);
   return <group data-understory>
-    <ForestInstances url="/models/forest/fern_02/fern_02.gltf" placements={ferns} height={.65} maxDistance={24} padding={4} meshLimit={2} />
-    <ForestInstances url="/models/forest/shrub_01/shrub_01-detail.glb" placements={shrubs} height={1.1} maxDistance={28} padding={4} />
+    <ForestInstances url={asset('/models/forest/fern_02/fern_02.gltf')} placements={ferns} height={.65} maxDistance={24} padding={4} meshLimit={2} />
+    <ForestInstances url={asset('/models/forest/shrub_01/shrub_01-detail.glb')} placements={shrubs} height={1.1} maxDistance={28} padding={4} />
   </group>;
 }

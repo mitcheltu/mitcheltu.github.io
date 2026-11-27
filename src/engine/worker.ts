@@ -19,11 +19,12 @@ import { heuristicNet } from './heuristicNet';
 import { PLANES } from './encode';
 import { POLICY_SIZE } from './policy';
 import type { Evaluation, NetFn, NetKind } from './types';
+import { asset } from '@/lib/asset';
 
-const MODEL_URL = '/models/chess-policy-value.onnx';
+const MODEL_URL = asset('/models/chess-policy-value.onnx');
 
 // Served from our own origin by scripts/copy-ort-wasm.mjs.
-ort.env.wasm.wasmPaths = '/ort/';
+ort.env.wasm.wasmPaths = asset('/ort/');
 // Multi-threading needs cross-origin isolation (COOP/COEP headers), which this
 // site does not set — asking for threads without it makes ORT fail to start
 // rather than fall back. One thread it is.

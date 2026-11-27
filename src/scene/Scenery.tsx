@@ -8,6 +8,7 @@ import { FOREST_PATHS } from './forestPaths';
 import { groundHeight } from './player/terrain';
 import { GRID_EXTENT } from '@/lib/wornPaths';
 import { useWornPaths } from './useWornPaths';
+import { asset } from '@/lib/asset';
 
 // The ground: the cap of a very large sphere, so the horizon curves gently away
 // instead of ending at a visible edge. Distance fog covers the rest.
@@ -23,7 +24,7 @@ const DIRT = new THREE.Color('#30291f');
  * the standard material's shader, sampled by world-space XZ.
  */
 function useGroundMaterial(wear: THREE.DataTexture | null) {
-  const loaded = useTexture(['/textures/forest/ground-color.jpg', '/textures/forest/ground-normal.jpg', '/textures/forest/ground-roughness.jpg', '/textures/forest/soil-color.jpg']);
+  const loaded = useTexture(['/textures/forest/ground-color.jpg', '/textures/forest/ground-normal.jpg', '/textures/forest/ground-roughness.jpg', '/textures/forest/soil-color.jpg'].map(asset));
   const maps = useMemo(() => loaded.map((original, index) => {
     const texture = original.clone();
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

@@ -4,6 +4,8 @@
  * or CSS and stops under prefers-reduced-motion (see globals.css).
  */
 
+import { asset } from '@/lib/asset';
+
 function hex(x: number, y: number, r: number): string {
   let d = '';
   for (let k = 0; k < 6; k++) {
@@ -138,7 +140,7 @@ export function WearableGraphic() {
   return (
     <figure className="ph-photo">
       {/* eslint-disable-next-line @next/next/no-img-element -- a single static photo; next/image adds nothing here */}
-      <img src="/projects/drowning-wearable.jpg" alt="Two people wiring the breadboarded ESP32-S3 sensors and testing the pump on the yellow flotation bladder" width={960} height={1280} loading="lazy" />
+      <img src={asset('/projects/drowning-wearable.jpg')} alt="Two people wiring the breadboarded ESP32-S3 sensors and testing the pump on the yellow flotation bladder" width={960} height={1280} loading="lazy" />
       <figcaption>Bench test: sensors, pump and bladder</figcaption>
     </figure>
   );

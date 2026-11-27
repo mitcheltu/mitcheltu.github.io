@@ -1,4 +1,5 @@
 'use client';
+import { asset } from '@/lib/asset';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -26,7 +27,7 @@ export function LeafPortal() {
       <div className="portal-foliage" aria-hidden="true">
         {[0, 1, 2].map(layer => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={layer} className={`fern-layer fern-layer-${layer}`} src={`/portal/fern-layer-${layer}.webp`} alt="" width={1200} height={1200} loading="lazy" decoding="async" />
+          <img key={layer} className={`fern-layer fern-layer-${layer}`} src={asset(`/portal/fern-layer-${layer}.webp`)} alt="" width={1200} height={1200} loading="lazy" decoding="async" />
         ))}
       </div>
       <span className="portal-label"><span>Step inside</span><strong>{entering ? 'Entering' : 'Click to enter'}</strong><span>↓</span></span>

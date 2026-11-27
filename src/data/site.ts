@@ -1,3 +1,5 @@
+import { asset } from '@/lib/asset';
+
 export interface ContactLink { label: string; href: string }
 export interface ExperienceEntry { org: string; role: string; period: string; detail: string }
 
@@ -31,5 +33,5 @@ export const contactLinks: ContactLink[] = [
   { label: 'Email', href: 'mailto:mitcheltu.2@gmail.com' },
   { label: 'GitHub', href: 'https://github.com/mitcheltu' },
   { label: 'LinkedIn', href: 'https://www.linkedin.com/in/mitcheltu/' },
-  { label: 'Résumé', href: '/resume.pdf' },
+  { label: 'Résumé', href: asset('/resume.pdf') },
 ];
