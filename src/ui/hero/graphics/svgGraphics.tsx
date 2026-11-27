@@ -105,20 +105,28 @@ export function HouseGraphic() {
 
 export function MathnasiumGraphic() {
   return (
-    <svg viewBox="0 0 320 180" className="ph-g" role="img" aria-label="A browser extension reading a math problem with OCR and suggesting a hint">
+    <svg viewBox="0 0 320 180" className="ph-g" role="img" aria-label="A browser extension reading the integral of x squared e to the x from 0 to 1 with OCR and suggesting integration by parts">
       <rect x="10" y="10" width="300" height="160" className="ph-g-line" />
       <path d="M10 30 H310" className="ph-g-line" />
       {[22, 34, 46].map((cx) => <rect key={cx} x={cx - 3} y="17" width="6" height="6" className="ph-g-fill" />)}
       <rect x="276" y="15" width="26" height="10" className="ph-g-fill" />
-      {/* The equation is pinned to an exact width (textLength) so the crop marks can frame it, centred, whatever the font. */}
-      <text x="160" y="86" textAnchor="middle" textLength="170" lengthAdjust="spacingAndGlyphs" className="ph-g-math">3x + 5 = 20</text>
-      <path d="M71 58 h-8 v8 M249 58 h8 v8 M71 98 h-8 v-8 M249 98 h8 v-8" className="ph-g-line" />
-      <rect x="63" y="58" width="194" height="3" className="ph-g-fill ph-g-scan" />
-      <text x="63" y="118" className="ph-g-label">Tesseract.js OCR</text>
+      {/* ∫₀¹ x²eˣ dx, set by hand: the integral sign is a path and the powers and limits are small raised
+          text, each pinned to an exact width (textLength) so the crop marks frame it, centred, whatever the font. */}
+      <path d="M92 98 c3 2 6 0 7 -5 l6 -34 c1 -5 4 -7 7 -5" className="ph-g-line ph-g-integral" />
+      <text x="114" y="60" className="ph-g-math-small">1</text>
+      <text x="99" y="104" className="ph-g-math-small">0</text>
+      <text x="124" y="88" textLength="16" lengthAdjust="spacingAndGlyphs" className="ph-g-math">x</text>
+      <text x="141" y="74" className="ph-g-math-small">2</text>
+      <text x="152" y="88" textLength="16" lengthAdjust="spacingAndGlyphs" className="ph-g-math">e</text>
+      <text x="169" y="74" className="ph-g-math-small">x</text>
+      <text x="186" y="88" textLength="42" lengthAdjust="spacingAndGlyphs" className="ph-g-math">dx</text>
+      <path d="M86 50 h-8 v8 M234 50 h8 v8 M86 108 h-8 v-8 M234 108 h8 v-8" className="ph-g-line" />
+      <rect x="78" y="50" width="164" height="3" className="ph-g-fill ph-g-scan" />
+      <text x="63" y="126" className="ph-g-label">Tesseract.js OCR</text>
       <g transform="translate(176 116)">
         <path d="M0 0 H130 V40 H22 L12 50 V40 H0 Z" className="ph-g-line ph-g-white" />
-        <text x="8" y="17" className="ph-g-label ph-g-strong ph-g-typed">Hint: subtract 5</text>
-        <text x="8" y="31" className="ph-g-label ph-g-typed" style={{ animationDelay: '1.1s' }}>from both sides</text>
+        <text x="8" y="17" className="ph-g-label ph-g-strong ph-g-typed">Hint: by parts,</text>
+        <text x="8" y="31" className="ph-g-label ph-g-keepcase ph-g-typed" style={{ animationDelay: '1.1s' }}>twice, u = x²</text>
       </g>
     </svg>
   );

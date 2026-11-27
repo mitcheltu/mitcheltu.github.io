@@ -34,7 +34,7 @@ describe('camera', () => {
   });
 
   it('puts the projects on a closed ring, neighbours just over a screen apart', () => {
-    const s = layoutStops(1280, 800, counts).projects;
+    const s = layoutStops(1280, 800, counts).projects.slice(1);
     const gaps = s.map((p, i) => { const q = s[(i + 1) % s.length]; return Math.hypot(q.x - p.x, q.y - p.y); });
     for (const g of gaps) expect(g).toBeCloseTo(1280 * 1.15, 3);
     // Every stop is equally far from the ring's centre.
@@ -47,21 +47,29 @@ describe('camera', () => {
     expect(d[0]).toBeGreaterThan(1280 * 2);
   });
 
-  it('loops round the project ring', () => {
+  it('puts the projects overview at the centre of the ring, a short hop from every project', () => {
+    const [hub, ...ring] = layoutStops(1280, 800, counts).projects;
+    expect(ring).toHaveLength(5);
+    const d = ring.map((p) => Math.hypot(p.x - hub.x, p.y - hub.y));
+    for (const r of d) expect(r).toBeCloseTo(d[0], 6);
+    expect(d[0]).toBeLessThan(1280 * 1.1);
+  });
+
+  it('keeps the stop index in range', () => {
     const cam = createCamera(counts);
     cam.resize(1000, 800);
-    cam.go('projects', 5, true);
-    expect(cam.update(0).index).toBe(0);
+    cam.go('projects', 9, true);
+    expect(cam.update(0).index).toBe(5);
     cam.go('projects', -1, true);
-    expect(cam.update(0).index).toBe(4);
+    expect(cam.update(0).index).toBe(0);
   });
 
   it('hides the panel while flying between stops', () => {
     const cam = createCamera(counts);
     cam.resize(1000, 800);
-    cam.go('projects', 0, true);
+    cam.go('projects', 1, true);
     expect(cam.update(0).reveal).toBe(1);
-    cam.go('projects', 1);
+    cam.go('projects', 2);
     expect(run(cam, 0.5).reveal).toBe(0);
     expect(run(cam, 3).reveal).toBe(1);
   });

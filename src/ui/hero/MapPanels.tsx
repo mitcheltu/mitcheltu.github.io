@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { careerStops, type CareerStop, type GraphicKind, type ProjectStop } from '@/data/showcase';
+import { careerStops, projectStops, type CareerStop, type GraphicKind, type ProjectStop } from '@/data/showcase';
 import { HouseGraphic, MathnasiumGraphic, NimbusGraphic, WearableGraphic } from './graphics/svgGraphics';
 
 const CarViewer = dynamic(() => import('./graphics/CarViewer'), { ssr: false, loading: () => <div className="ph-car ph-car-loading" aria-hidden="true" /> });
@@ -26,9 +26,38 @@ function Stack({ items }: { items: string[] }) {
   );
 }
 
-export function ProjectCard({ stop, n, total }: { stop: ProjectStop; n: number; total: number }) {
+/** Every project at once: number, title and the keywords underneath. A row opens its page. */
+export function ProjectList({ onOpen }: { onOpen: (index: number) => void }) {
   return (
-    <article className="ph-card" aria-labelledby={`p-${stop.id}`}>
+    <section className="ph-card ph-plist" aria-labelledby="projects-title">
+      <h2 id="projects-title" className="ph-card-kicker ph-in" style={{ animationDelay: '0.05s' }}>Projects — {projectStops.length} builds</h2>
+      <ol className="ph-plist-list">
+        {projectStops.map((p, i) => (
+          <li key={p.id} className="ph-in" style={{ animationDelay: `${0.1 + i * 0.07}s` }}>
+            <button type="button" className="ph-plist-row" data-project={i} onClick={() => onOpen(i)}>
+              <span className="ph-plist-num" aria-hidden="true">{pad(i + 1)}</span>
+              <span className="ph-plist-main">
+                <span className="ph-plist-head">
+                  <span className="ph-plist-title">{p.title}</span>
+                  <span className="ph-plist-kicker">{p.kicker} · {p.period}</span>
+                </span>
+                <span className="ph-plist-stack">{p.stack.map((s) => <span key={s}>{s}</span>)}</span>
+              </span>
+              <span className="ph-row-go" aria-hidden="true"><Chevron turn={0} /></span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+export function ProjectCard({ stop, n, total, onBack }: { stop: ProjectStop; n: number; total: number; onBack: () => void }) {
+  return (
+    <article className="ph-card ph-project" aria-labelledby={`p-${stop.id}`}>
+      <button type="button" className="ph-back ph-in" style={{ animationDelay: '0.02s' }} onClick={onBack}>
+        <Chevron turn={180} /> All projects
+      </button>
       <div className="ph-card-text">
         <p className="ph-card-kicker ph-in" style={{ animationDelay: '0.05s' }}>{pad(n)} / {pad(total)} — {stop.kicker} · {stop.period}</p>
         <h2 id={`p-${stop.id}`} className="ph-card-title ph-in" style={{ animationDelay: '0.12s' }}>{stop.title}</h2>
@@ -144,7 +173,7 @@ export function CareerList({ onOpen }: { onOpen: (index: number, from: ExpandFro
                 <span className="ph-career-role">{stop.role}</span>
                 <span className="ph-career-org">{stop.org}</span>
               </span>
-              <span className="ph-career-go" aria-hidden="true"><Chevron turn={0} /></span>
+              <span className="ph-row-go" aria-hidden="true"><Chevron turn={0} /></span>
             </button>
           </li>
         ))}

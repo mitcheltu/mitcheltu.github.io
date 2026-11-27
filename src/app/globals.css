@@ -821,14 +821,18 @@ body:has(.ph-page) { background: #0a0a0a; color: #fff; }
 .ph-g-planned { fill: none; stroke: #0a0a0a; stroke-width: 1.2; stroke-dasharray: 2 2; }
 .ph-g-label { font-family: var(--font-mono-ui), monospace; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; fill: #444; }
 .ph-g-strong { fill: #0a0a0a; font-weight: 700; }
-.ph-g-math { font-family: var(--font-pixel), monospace; font-size: 22px; fill: #0a0a0a; }
+/* Maths keeps its case (the page is otherwise set in capitals). */
+.ph-g-math { font-family: var(--font-mono-ui), monospace; font-weight: 700; font-size: 26px; fill: #0a0a0a; text-transform: none; letter-spacing: 0; }
+.ph-g-math-small { font-family: var(--font-mono-ui), monospace; font-weight: 700; font-size: 12px; fill: #0a0a0a; text-transform: none; letter-spacing: 0; }
+.ph-g-label.ph-g-keepcase { text-transform: none; }
+.ph-g-integral { stroke-width: 2.6; stroke-linecap: square; }
 .ph-g-bar { transform-box: fill-box; transform-origin: center; animation: phBar .9s steps(5, end) infinite alternate; }
 @keyframes phBar { from { transform: scaleY(.12); } to { transform: scaleY(1); } }
 .ph-g-pulse { animation: phPulse 1.4s steps(2, end) infinite; }
 @keyframes phPulse { 50% { opacity: .15; } }
 .ph-g-blink { animation: phPulse 1s steps(2, end) infinite; }
 .ph-g-scan { animation: phScan 2.4s steps(24, end) infinite; }
-@keyframes phScan { from { transform: translateY(0); } to { transform: translateY(38px); } }
+@keyframes phScan { from { transform: translateY(0); } to { transform: translateY(55px); } }
 .ph-g-typed { animation: phType 1s steps(16, end) .4s both; }
 .ph-cal { max-width: 360px; height: auto; }
 .ph-photo { margin: 0; width: 100%; height: 100%; display: flex; flex-direction: column; min-height: 0; }
@@ -878,12 +882,37 @@ body:has(.ph-page) { background: #0a0a0a; color: #fff; }
 .ph-career-title { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .ph-career-role { font-family: var(--font-pixel), monospace; font-weight: 700; font-size: clamp(17px, 1.6vw, 22px); letter-spacing: 0; line-height: 1.1; }
 .ph-career-org { font-size: 11px; color: #5a5a5a; letter-spacing: .1em; }
-.ph-career-go { justify-self: end; opacity: 0; translate: -6px 0; transition: opacity .12s steps(2, end), translate .12s steps(2, end); }
-.ph-career-go svg { width: 11px; height: 18px; fill: currentColor; display: block; }
+.ph-row-go { justify-self: end; opacity: 0; translate: -6px 0; transition: opacity .12s steps(2, end), translate .12s steps(2, end); }
+.ph-row-go svg { width: 11px; height: 18px; fill: currentColor; display: block; }
 .ph-career-row:hover, .ph-career-row:focus-visible { background: #0a0a0a; color: #fff; outline: none; }
 .ph-career-row:hover .ph-career-org, .ph-career-row:focus-visible .ph-career-org { color: #b0b0b0; }
-.ph-career-row:hover .ph-career-go, .ph-career-row:focus-visible .ph-career-go { opacity: 1; translate: 0 0; }
+.ph-career-row:hover .ph-row-go, .ph-career-row:focus-visible .ph-row-go,
+.ph-plist-row:hover .ph-row-go, .ph-plist-row:focus-visible .ph-row-go { opacity: 1; translate: 0 0; }
 .ph-career-row:hover .ph-career-mark, .ph-career-row:focus-visible .ph-career-mark { border-color: #fff; }
+/* --------------------------------------------------------- project list */
+/* Every project on one page: number, title and kind, with its keywords underneath. */
+.ph-card.ph-plist { display: flex; flex-direction: column; gap: 0; }
+.ph-plist-list { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: thin; }
+.ph-plist-list li { flex: 1; display: flex; min-height: 84px; }
+.ph-plist-row {
+  flex: 1; display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px; align-items: center; gap: 0 20px;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; color: #0a0a0a;
+  background: none; border: 0; border-top: 1.5px solid #d6d6d6; padding: 12px 16px 12px 12px; cursor: pointer;
+}
+.ph-plist-list li:first-child .ph-plist-row { border-top: 0; }
+.ph-plist-num { font-family: var(--font-pixel), monospace; font-weight: 700; font-size: 22px; letter-spacing: 0; }
+.ph-plist-main { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ph-plist-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.ph-plist-title { font-family: var(--font-pixel), monospace; font-weight: 700; font-size: clamp(17px, 1.6vw, 22px); letter-spacing: 0; line-height: 1.1; }
+.ph-plist-kicker { font-size: 11px; color: #5a5a5a; letter-spacing: .1em; }
+.ph-plist-stack { display: flex; flex-wrap: wrap; gap: 5px; }
+.ph-plist-stack span { border: 1.5px solid currentColor; padding: 3px 7px; font-size: 10px; letter-spacing: .1em; }
+.ph-plist-row:hover, .ph-plist-row:focus-visible { background: #0a0a0a; color: #fff; outline: none; }
+.ph-plist-row:hover .ph-plist-kicker, .ph-plist-row:focus-visible .ph-plist-kicker { color: #b0b0b0; }
+/* A project's page: the back arrow runs across the top, above the text and the graphic. */
+.ph-card.ph-project { grid-template-rows: auto minmax(0, 1fr); row-gap: 16px; }
+.ph-project > .ph-back { grid-column: 1 / -1; justify-self: start; margin: -8px 0 0; }
+
 /* A role's page opens out of its row: the row's black band grows to fill the panel, then wipes down to reveal the page. */
 .ph-card.ph-expand { position: relative; }
 .ph-panel[data-ready='true'] .ph-expand::before {
@@ -975,7 +1004,15 @@ body:has(.ph-page) { background: #0a0a0a; color: #fff; }
   .ph-career-title { grid-area: title; gap: 3px; }
   .ph-career-role { font-size: 16px; }
   .ph-career-org { font-size: 9.5px; }
-  .ph-career-go { display: none; }
+  .ph-row-go { display: none; }
+  .ph-plist-row { grid-template-columns: 26px minmax(0, 1fr); gap: 0 12px; padding: 12px 8px; }
+  .ph-plist-num { font-size: 15px; }
+  .ph-plist-title { font-size: 16px; }
+  .ph-plist-kicker { font-size: 9.5px; }
+  .ph-plist-stack span { font-size: 8.5px; padding: 2px 5px; }
+  .ph-card.ph-project { grid-template-rows: auto minmax(0, 34%) minmax(0, 1fr); gap: 12px; }
+  .ph-project .ph-card-art { grid-row: 2; }
+  .ph-project .ph-card-text { grid-row: 3; }
   .ph-card.ph-expand { grid-template-rows: minmax(0, 1fr) auto; }
   .ph-expand .ph-card-text { grid-row: 1; }
   .ph-expand .ph-card-art { grid-row: 2; }

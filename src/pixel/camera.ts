@@ -68,8 +68,10 @@ export function panelRect(w: number, h: number): Rect {
  * screen apart, so moving between them is a short hop with only a slight
  * zoom out.
  *
- * Projects form a ring to the lower right (the arrows loop round it); the
- * first sits on the side facing home. Career is one page to the upper left.
+ * Projects form a ring to the lower right, the first on the side facing home.
+ * `projects[0]` is the overview at the ring's centre, about a screen from
+ * every project; `projects[1..n]` are the projects themselves. Career is one
+ * page to the upper left.
  */
 export function layoutStops(w: number, h: number, counts: { projects: number }): Record<MapMode, Vec[]> {
   const home = { x: w / 2, y: h / 2 };
@@ -84,11 +86,8 @@ export function layoutStops(w: number, h: number, counts: { projects: number }):
     return { x: ring.x + Math.cos(a) * R, y: ring.y + Math.sin(a) * R };
   });
   const career = [{ x: home.x - w * 2.6, y: home.y - h * 1.2 }];
-  return { home: [home], projects, career };
+  return { home: [home], projects: [ring, ...projects], career };
 }
-
-/** Modes whose stops loop: stepping past the last comes back to the first. */
-export const LOOPS: Record<MapMode, boolean> = { home: false, projects: true, career: false };
 
 export function createCamera(counts: { projects: number }): Camera {
   let w = 1, h = 1;
@@ -121,7 +120,7 @@ export function createCamera(counts: { projects: number }): Camera {
     },
     go(next, i, instant = false) {
       const list = layout[next];
-      const ni = LOOPS[next] ? ((i % list.length) + list.length) % list.length : Math.max(0, Math.min(list.length - 1, i));
+      const ni = Math.max(0, Math.min(list.length - 1, i));
       const sameMode = next === mode;
       if (sameMode && ni === index && !flight) return;
       mode = next;

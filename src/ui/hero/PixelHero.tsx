@@ -8,7 +8,7 @@ import { createPixelEngine, type PixelEngine } from '@/pixel/engine';
 import type { FanPose } from '@/pixel/fan';
 import { FanControl } from './FanControl';
 import { monoFont, pixelFont } from './fonts';
-import { CareerCard, CareerList, Chevron, ProjectCard, type ExpandFrom } from './MapPanels';
+import { CareerCard, CareerList, Chevron, ProjectCard, ProjectList, type ExpandFrom } from './MapPanels';
 
 const COUNTS = { projects: projectStops.length };
 
@@ -19,8 +19,10 @@ const COUNTS = { projects: projectStops.length };
  * camera to stops elsewhere on the map, where hexagons turn white and join
  * into a panel; the DOM content is laid over that panel each frame.
  *
- * Projects: one per panel, round a ring, with arrows. Career: one panel listing
- * every role by title and date; a role opens into its full page, with a back arrow.
+ * Projects: an overview listing every project with its keywords, at the centre
+ * of a ring; a project flies out to its own panel on the ring, with arrows round
+ * it and a back arrow home to the overview. Career: one panel listing every role
+ * by title and date; a role opens into its full page, with a back arrow.
  */
 export function PixelHero() {
   const rootRef = useRef<HTMLElement>(null);
@@ -30,9 +32,12 @@ export function PixelHero() {
   const fanRef = useRef<FanPose>({ x: -9999, y: -9999, angle: -2.45, on: false });
   const lastPanel = useRef('');
   const [mode, setMode] = useState<MapMode>('home');
-  const [project, setProject] = useState(0);
+  /** The open project, or null for the overview of them all. */
+  const [project, setProject] = useState<number | null>(null);
   const [role, setRole] = useState<{ index: number; from: ExpandFrom } | null>(null);
   const reopen = useRef<number | null>(null);
+  // Focus to move once the next panel has materialised (it is hidden until then).
+  const pendingFocus = useRef<string | null>(null);
 
   // Lay the DOM panel over the white hexagons; show its content once they have joined.
   const onFrame = useCallback((f: CameraFrame) => {
@@ -47,7 +52,13 @@ export function PixelHero() {
       el.style.height = `${p.h}px`;
     }
     const ready = String(f.mode !== 'home' && f.reveal > 0.97);
-    if (el.dataset.ready !== ready) el.dataset.ready = ready;
+    if (el.dataset.ready !== ready) {
+      el.dataset.ready = ready;
+      if (ready === 'true' && pendingFocus.current) {
+        el.querySelector<HTMLElement>(pendingFocus.current)?.focus();
+        pendingFocus.current = null;
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -99,18 +110,31 @@ export function PixelHero() {
     };
   }, [onFrame]);
 
-  const go = useCallback((m: MapMode, i = 0) => {
+  // Projects stop 0 is the overview; project i sits at stop i + 1.
+  const go = useCallback((m: MapMode, p: number | null = null, focus: string | null = null) => {
     setMode(m);
     setRole(null);
-    if (m === 'projects') setProject(i);
-    engineRef.current?.go(m, m === 'projects' ? i : 0);
+    setProject(m === 'projects' ? p : null);
+    pendingFocus.current = focus;
+    engineRef.current?.go(m, m === 'projects' && p !== null ? p + 1 : 0);
   }, []);
+
+  // Without WebGL the panel is always shown, so move focus straight away.
+  useEffect(() => {
+    if (engineRef.current || !pendingFocus.current) return;
+    panelRef.current?.querySelector<HTMLElement>(pendingFocus.current)?.focus();
+    pendingFocus.current = null;
+  }, [mode, project]);
 
   // Projects loop round their ring.
   const step = useCallback((d: number) => {
+    if (project === null) return;
     const n = projectStops.length;
     go('projects', (project + d + n) % n);
   }, [project, go]);
+
+  const openProject = useCallback((i: number) => go('projects', i, '.ph-back'), [go]);
+  const allProjects = useCallback(() => go('projects', null, `[data-project="${project}"]`), [project, go]);
 
   const closeRole = useCallback(() => {
     reopen.current = role?.index ?? null;
@@ -128,13 +152,17 @@ export function PixelHero() {
     if (mode === 'home') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
-      if (mode === 'projects' && e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-      if (mode === 'projects' && e.key === 'ArrowRight') { e.preventDefault(); step(1); }
-      if (e.key === 'Escape') { if (role) closeRole(); else go('home'); }
+      if (project !== null && e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+      if (project !== null && e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+      if (e.key === 'Escape') {
+        if (role) closeRole();
+        else if (project !== null) allProjects();
+        else go('home');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, role, step, go, closeRole]);
+  }, [mode, role, project, step, go, closeRole, allProjects]);
 
   const links = contactLinks.filter((l) => l.label !== 'Email');
   const email = contactLinks.find((l) => l.label === 'Email');
@@ -155,14 +183,16 @@ export function PixelHero() {
         </ul>
       </nav>
 
-      <div ref={panelRef} className="ph-panel" data-ready="false" role="region" aria-live="polite" aria-label={mode === 'home' ? undefined : mode === 'projects' ? 'Project' : 'Career'}>
-        {mode === 'projects' && <ProjectCard key={projectStops[project].id} stop={projectStops[project]} n={project + 1} total={projectStops.length} />}
+      <div ref={panelRef} className="ph-panel" data-ready="false" role="region" aria-live="polite" aria-label={mode === 'home' ? undefined : mode === 'career' ? 'Career' : project === null ? 'Projects' : 'Project'}>
+        {mode === 'projects' && (project === null
+          ? <ProjectList onOpen={openProject} />
+          : <ProjectCard key={projectStops[project].id} stop={projectStops[project]} n={project + 1} total={projectStops.length} onBack={allProjects} />)}
         {mode === 'career' && (role
           ? <CareerCard key={careerStops[role.index].id} stop={careerStops[role.index]} from={role.from} onBack={closeRole} />
           : <CareerList onOpen={(index, from) => setRole({ index, from })} />)}
       </div>
 
-      {mode === 'projects' && (
+      {mode === 'projects' && project !== null && (
         <>
           <button type="button" className="ph-arrow ph-arrow-prev" onClick={() => step(-1)} aria-label="Previous project"><Chevron turn={180} /></button>
           <button type="button" className="ph-arrow ph-arrow-next" onClick={() => step(1)} aria-label="Next project"><Chevron turn={0} /></button>
@@ -188,7 +218,7 @@ export function PixelHero() {
       <div className="ph-modes ph-type" style={{ animationDelay: '2.4s' }}>
         {mode !== 'home' && <button type="button" className="ph-modebtn ph-modebtn-home" onClick={() => go('home')}>Home</button>}
         <button type="button" className="ph-modebtn" aria-pressed={mode === 'career'} onClick={() => go('career')}>Career</button>
-        <button type="button" className="ph-modebtn" aria-pressed={mode === 'projects'} onClick={() => go('projects', project)}>Projects</button>
+        <button type="button" className="ph-modebtn" aria-pressed={mode === 'projects'} onClick={() => go('projects')}>Projects</button>
       </div>
       <FanControl areaRef={rootRef} poseRef={fanRef} />
     </section>

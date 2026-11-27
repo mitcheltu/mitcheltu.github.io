@@ -45,12 +45,30 @@ describe('landing page', () => {
     expect(arrow.style.transform).not.toBe(before);
   });
 
-  it('opens the projects one at a time, with arrows between them', async () => {
+  it('opens on an overview of every project, with its keywords underneath', () => {
     render(<Home />);
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    const panel = screen.getByRole('region', { name: 'Projects' });
+    const rows = within(panel).getAllByRole('button');
+    expect(rows).toHaveLength(projectStops.length);
+    projectStops.forEach((p, i) => {
+      expect(rows[i]).toHaveTextContent(p.title);
+      for (const s of p.stack) expect(within(rows[i]).getByText(s)).toBeInTheDocument();
+    });
+    // No descriptions and no arrows on the overview.
+    expect(within(panel).queryByText(projectStops[0].summary)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Next project' })).not.toBeInTheDocument();
+    expect(projectStops.map((p) => p.title)).toEqual(expect.arrayContaining(['Drowning-Detection Wearable', 'House Advantage']));
+  });
+
+  it('opens a project from the overview, loops round them with arrows, and goes back', async () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(projectStops[0].title) }));
     const panel = screen.getByRole('region', { name: 'Project' });
     expect(within(panel).getByRole('heading', { name: projectStops[0].title })).toBeInTheDocument();
     expect(await screen.findByTestId('car-viewer')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: /all projects/i })).toHaveFocus();
     // The projects loop: back from the first is the last.
     fireEvent.click(screen.getByRole('button', { name: 'Previous project' }));
     expect(within(panel).getByRole('heading', { name: projectStops[projectStops.length - 1].title })).toBeInTheDocument();
@@ -60,11 +78,21 @@ describe('landing page', () => {
     expect(within(panel).getByRole('img', { name: /bladder/i })).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(within(panel).getByRole('heading', { name: projectStops[2].title })).toBeInTheDocument();
+    // Back to the overview, with focus on the project that was open; Escape from there goes home.
+    fireEvent.click(within(panel).getByRole('button', { name: /all projects/i }));
+    const list = screen.getByRole('region', { name: 'Projects' });
+    expect(within(list).getByRole('button', { name: new RegExp(projectStops[2].title) })).toHaveFocus();
+    fireEvent.click(within(list).getByRole('button', { name: new RegExp(projectStops[3].title) }));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Projects' })).not.toBeInTheDocument();
   });
 
-  it('lists every project with its stack and a short description', () => {
+  it('gives every project page its stack and a short description', () => {
     render(<Home />);
     fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(projectStops[0].title) }));
     for (let i = 0; i < projectStops.length; i++) {
       const panel = screen.getByRole('region', { name: 'Project' });
       const p = projectStops[i];
@@ -72,7 +100,6 @@ describe('landing page', () => {
       expect(within(within(panel).getByRole('list', { name: 'Tech stack' })).getAllByRole('listitem')).toHaveLength(p.stack.length);
       fireEvent.click(screen.getByRole('button', { name: 'Next project' }));
     }
-    expect(projectStops.map((p) => p.title)).toEqual(expect.arrayContaining(['Drowning-Detection Wearable', 'House Advantage']));
   });
 
   it('shows every role on one career page, by title and date in words, newest first', () => {
