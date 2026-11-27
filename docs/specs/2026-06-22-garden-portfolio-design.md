@@ -1,3 +1,7 @@
+> **SUPERSEDED (2026-08-19)** by `2026-08-19-riso-landing-and-first-person-world-design.md`.
+> The tilt-shift miniature garden, projects-on-tables and click-to-focus navigation described
+> below are all gone. Kept for history only.
+
 # Garden Portfolio — Design Spec
 
 **Date:** 2026-06-22

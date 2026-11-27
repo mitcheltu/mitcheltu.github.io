@@ -1,3 +1,6 @@
+> **SUPERSEDED (2026-08-19)** by `2026-08-19-riso-landing-and-first-person-world-design.md`.
+> Kept for history only.
+
 # Garden Dressing (Plan C) — Design
 
 **Date:** 2026-06-22
