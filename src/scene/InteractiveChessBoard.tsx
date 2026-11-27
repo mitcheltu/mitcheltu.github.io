@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { squareToWorld, worldToSquare } from '@/lib/coords';
-import { START_FEN, boardPieces, legalTargets, findUci, type BoardPiece } from '@/lib/chessGame';
+import { boardPieces, legalTargets, findUci, sideToMove, type BoardPiece } from '@/lib/chessGame';
 import { usePiecePrototypes } from './pieceModels';
-import { useChessStore } from '@/state/chessStore';
+import { useMatch } from '@/state/matchStore';
 import { useExperience } from '@/state/experienceStore';
 
 const DRAG_LIFT = 1.3; // local height the piece is held at while dragging
@@ -27,20 +27,24 @@ function StaticPiece({ proto, piece, square }: { proto: THREE.Group; piece: Boar
 
 export function InteractiveChessBoard() {
   const phase = useExperience((s) => s.phase);
-  const game = useChessStore((s) => s.game);
-  const pending = useChessStore((s) => s.pending);
-  const movedThisLoad = useChessStore((s) => s.movedThisLoad);
-  const setPending = useChessStore((s) => s.setPending);
+  const fen = useMatch((s) => s.fen);
+  const stage = useMatch((s) => s.stage);
+  const thinking = useMatch((s) => s.thinking);
+  const playerColor = useMatch((s) => s.playerColor);
+  const playerMove = useMatch((s) => s.playerMove);
   const protos = usePiecePrototypes();
   const { camera, gl } = useThree();
 
   const rootRef = useRef<THREE.Group>(null);
   const dragRef = useRef<THREE.Group>(null);
-  const fen = game?.fen ?? START_FEN;
-  const status = game?.status ?? 'active';
-  // Draggable while focused and not yet committed — including while a move is
-  // pending, so the player can re-drag the same piece to a different square.
-  const interactive = phase === 'CHESS_FOCUS' && !movedThisLoad && status === 'active';
+  // Only your own pieces, only on your own turn. The store guards all of this
+  // again on the way in — this just stops a piece lifting when it cannot move,
+  // which reads as the board being unresponsive rather than as a rule.
+  const interactive =
+    phase === 'FOCUS_CHESS' &&
+    stage === 'PLAYING' &&
+    !thinking &&
+    sideToMove(fen) === playerColor;
 
   const [selectedFrom, setSelectedFrom] = useState<string | null>(null);
   const fromRef = useRef<string | null>(null);
@@ -55,6 +59,7 @@ export function InteractiveChessBoard() {
   const ndc = useRef(new THREE.Vector2());
   const ray = useRef(new THREE.Raycaster());
   const tmp = useRef(new THREE.Vector3());
+  const worldPos = useRef(new THREE.Vector3());
 
   const select = (from: string | null) => { fromRef.current = from; setSelectedFrom(from); };
 
@@ -65,6 +70,12 @@ export function InteractiveChessBoard() {
       -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     ray.current.setFromCamera(ndc.current, camera);
+    // Drag on the horizontal plane through the board's surface — the board now
+    // sits on a table, so this height is no longer y=0.
+    if (rootRef.current) {
+      rootRef.current.getWorldPosition(worldPos.current);
+      plane.current.constant = -worldPos.current.y;
+    }
     const hit = tmp.current;
     if (!ray.current.ray.intersectPlane(plane.current, hit)) return null;
     return rootRef.current ? rootRef.current.worldToLocal(hit.clone()) : hit.clone();
@@ -84,14 +95,16 @@ export function InteractiveChessBoard() {
     if (to && legalTargets(fen, from).includes(to)) {
       const uci = findUci(fen, from, to);
       if (uci) {
-        bob.current.copy(vec(to)); // snap preview onto the target
-        setPending({ from, to, uci });
+        // The move is played the moment it lands. There is no confirmation step
+        // any more: against the engine you are playing your own game, and the
+        // name is only ever asked for at the end, on a win.
         select(null);
+        void playerMove(uci);
         return;
       }
     }
     returning.current = vec(from); // illegal drop → swing back
-  }, [fen, setPending]);
+  }, [fen, playerMove]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -106,15 +119,11 @@ export function InteractiveChessBoard() {
   const startDrag = (from: string) => (e: ThreeEvent<PointerEvent>) => {
     if (!interactive) return; // let the click bubble to focus the station
     e.stopPropagation();
-    // If re-grabbing a piece that already has a pending move, lift it from where
-    // it's previewed (the pending target) and clear the pending move.
-    const startSq = pending && pending.from === from ? pending.to : from;
-    if (pending) setPending(null);
     select(from);
     returning.current = null;
-    bob.current.copy(vec(startSq));
+    bob.current.copy(vec(from));
     vel.current.set(0, 0, 0);
-    anchor.current.copy(vec(startSq)).setY(DRAG_LIFT);
+    anchor.current.copy(vec(from)).setY(DRAG_LIFT);
     setDragging(true);
   };
 
@@ -154,10 +163,9 @@ export function InteractiveChessBoard() {
     <group ref={rootRef}>
       {pieces.map((p) => {
         if (p.square === liftedSquare) return null; // drawn by the lifted overlay
-        const display = pending && p.square === pending.from ? pending.to : p.square;
         return (
           <group key={p.id} onPointerDown={startDrag(p.square)}>
-            <StaticPiece proto={protos[`${p.color}-${p.type}`]} piece={p} square={display} />
+            <StaticPiece proto={protos[`${p.color}-${p.type}`]} piece={p} square={p.square} />
           </group>
         );
       })}
