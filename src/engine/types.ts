@@ -8,10 +8,8 @@
 // The ONNX session and the heuristic fallback are two implementations of this
 // one type.
 
-import type { POLICY_SIZE } from './policy';
-
 export interface Evaluation {
-  /** Raw, unnormalised logits, length {@link POLICY_SIZE}. */
+  /** Raw, unnormalised logits, length `POLICY_SIZE` (4096) — see policy.ts. */
   policy: Float32Array;
   /** Expected result in [-1, 1], from the perspective of the side to move. */
   value: number;
