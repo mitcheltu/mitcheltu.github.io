@@ -25,6 +25,8 @@ export interface Level {
   score: number;
   /** One line for the chooser. */
   blurb: string;
+  /** How it differs from the others, in the engine's own terms. */
+  detail: string;
 }
 
 export const LEVELS: Record<LevelId, Level> = {
@@ -35,6 +37,7 @@ export const LEVELS: Record<LevelId, Level> = {
     temperature: 1,
     score: 1,
     blurb: 'Barely looks ahead. Plays on instinct.',
+    detail: '64 MCTS simulations a move, then picks loosely in proportion to them (temperature 1)',
   },
   club: {
     id: 'club',
@@ -43,6 +46,7 @@ export const LEVELS: Record<LevelId, Level> = {
     temperature: 0.3,
     score: 2,
     blurb: 'Sees your threats. Punishes loose pieces.',
+    detail: '256 simulations, and nearly always the move it searched most (temperature 0.3)',
   },
   master: {
     id: 'master',
@@ -51,6 +55,7 @@ export const LEVELS: Record<LevelId, Level> = {
     temperature: 0,
     score: 3,
     blurb: 'Thinks hard, plays its best move every time.',
+    detail: '800 simulations, and always the move it searched most (temperature 0)',
   },
 };
 

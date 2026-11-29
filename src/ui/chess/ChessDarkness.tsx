@@ -28,7 +28,7 @@ export function ChessDarkness() {
       className="pointer-events-none fixed inset-0 z-20 animate-[chess-darkness_700ms_ease-out_both]"
       style={{
         background:
-          'radial-gradient(ellipse 45% 55% at 50% 52%, rgba(9,8,7,0) 0%, rgba(9,8,7,0.55) 45%, rgba(9,8,7,0.93) 100%)',
+          'radial-gradient(ellipse 62% 70% at 50% 52%, rgba(9,8,7,0) 0%, rgba(9,8,7,0.18) 55%, rgba(9,8,7,0.55) 100%)',
       }}
     />
   );

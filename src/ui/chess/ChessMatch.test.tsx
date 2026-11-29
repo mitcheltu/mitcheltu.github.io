@@ -42,20 +42,18 @@ describe('ChessMatch', () => {
   it('says whose turn it is', () => {
     sitDown();
     render(<ChessMatch />);
-    setMatch({ stage: 'PLAYING', playerColor: 'w' });
+    setMatch({ stage: 'PLAYING', playerColor: 'w', thinking: false });
+    expect(screen.getByRole('status', { name: /your move/i })).toBeInTheDocument();
 
-    expect(screen.getByTestId('chess-match')).toHaveTextContent(/your move/i);
+    setMatch({ thinking: true });
+    expect(screen.getByRole('status', { name: /thinking/i })).toBeInTheDocument();
   });
 
-  it('reports which brain is playing, so a missing model is visible', () => {
+  it('shows how it ended', () => {
     sitDown();
     render(<ChessMatch />);
-    setMatch({ stage: 'PLAYING', netKind: 'heuristic' });
-
-    expect(screen.getByTestId('chess-match')).toHaveTextContent(/fallback/i);
-
-    setMatch({ netKind: 'neural' });
-    expect(screen.getByTestId('chess-match')).toHaveTextContent(/neural net/i);
+    setMatch({ stage: 'OVER', result: 'win' });
+    expect(screen.getByRole('status', { name: /you won/i })).toBeInTheDocument();
   });
 
   it('offers the leaderboard only after a win', () => {

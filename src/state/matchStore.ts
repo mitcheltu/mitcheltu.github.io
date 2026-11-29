@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { postScore } from '@/lib/scores';
 import {
   START_FEN,
   applyMoveUci,
@@ -27,6 +28,8 @@ export type Color = 'w' | 'b';
 /** How long the engine waits before its opening move, so it does not feel
  *  like the board moved before the player sat down. */
 const OPENING_BEAT_MS = 600;
+/** The shortest the engine takes to reply. */
+const MIN_THINK_MS = process.env.NODE_ENV === 'test' ? 0 : 650;
 
 interface MatchState {
   stage: Stage;
@@ -48,6 +51,8 @@ interface MatchState {
   error: string | null;
 
   begin: (color: Color, level: LevelId) => void;
+  /** Before a game: sit on this side, so the board is seen the way you will play it. */
+  preview: (color: Color) => void;
   playerMove: (uci: string) => Promise<void>;
   abandon: () => void;
   submit: (name: string) => Promise<void>;
@@ -97,7 +102,11 @@ export const useMatch = create<MatchState>((set, get) => {
     const { fen, level } = get();
     set({ thinking: true, error: null });
     try {
-      const move = await requestMove(fen, level);
+      // Never answer instantly: the last move gets to land first, and an
+      // instant reply reads as the board moving on its own.
+      const [move] = MIN_THINK_MS
+        ? await Promise.all([requestMove(fen, level), new Promise((r) => setTimeout(r, MIN_THINK_MS))])
+        : [await requestMove(fen, level)];
       // The player may have abandoned or restarted while the engine thought;
       // applying a move from a position that is no longer on the board would
       // corrupt the game.
@@ -130,6 +139,10 @@ export const useMatch = create<MatchState>((set, get) => {
     ...IDLE,
     playerColor: 'w',
     level: 'club',
+
+    preview: (color) => {
+      if (get().stage === 'SETUP' && get().playerColor !== color) set({ playerColor: color });
+    },
 
     begin: (color, level) => {
       set({ ...IDLE, stage: 'PLAYING', playerColor: color, level });
@@ -167,32 +180,18 @@ export const useMatch = create<MatchState>((set, get) => {
       if (!canSubmit || submitting) return;
 
       set({ submitting: true, error: null });
-      try {
-        const res = await fetch('/api/leaderboard/beat-the-engine', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name,
-            score: LEVELS[level].score,
-            // The whole game is the evidence: the server replays it rather than
-            // taking the win on trust.
-            meta: {
-              moves,
-              engineColor: playerColor === 'w' ? 'b' : 'w',
-            },
-          }),
-        });
-        const body = await res.json();
-        if (!res.ok || !body.ok) {
-          set({ error: body.reason ?? 'Could not post that win.' });
-          return;
-        }
-        set({ submitted: true, canSubmit: false });
-      } catch {
-        set({ error: 'Could not reach the leaderboard.' });
-      } finally {
-        set({ submitting: false });
-      }
+      // The whole game is the evidence: it is replayed to a checkmate before it is posted.
+      const result = await postScore('beat-the-engine', name, LEVELS[level].score, {
+        moves,
+        engineColor: playerColor === 'w' ? 'b' : 'w',
+      });
+      if (result.ok) set({ submitting: false, submitted: true, canSubmit: false });
+      else set({ submitting: false, error: result.reason === 'name' ? 'Pick another name.' : 'Could not post that win.' });
     },
   };
 });
+
+// Development only: a handle for scripts that check the board's views.
+if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined') {
+  (window as unknown as { __match?: typeof useMatch }).__match = useMatch;
+}

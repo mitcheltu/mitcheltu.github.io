@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { useExperience, isFocused } from '@/state/experienceStore';
 import { useMatch } from '@/state/matchStore';
 import { useDash } from '@/state/dashStore';
-import { chessPose, POND_POSE, trackEye, TRACK_YAW, type Pose } from './cameraPoses';
+import { chessPose, MAIL_POSE, POND_POSE, trackEye, TRACK_YAW, type Pose } from './cameraPoses';
 import { bobAt, DEFAULT_BOB } from './player/headBob';
 import { composeLook } from './player/orientation';
 import { TRACK_LENGTH } from '@/lib/dash';
@@ -32,6 +32,7 @@ const RUN_FOV_KICK = 16;
 export function SeatedCamera() {
   const phase = useExperience((s) => s.phase);
   const playerColor = useMatch((s) => s.playerColor);
+  const playing = useMatch((s) => s.stage !== 'SETUP');
 
   const target = useRef(new THREE.Vector3());
   const look = useRef(new THREE.Vector3());
@@ -72,7 +73,7 @@ export function SeatedCamera() {
       return;
     }
 
-    const pose: Pose = phase === 'FOCUS_POND' ? POND_POSE : chessPose(playerColor);
+    const pose: Pose = phase === 'FOCUS_POND' ? POND_POSE : phase === 'FOCUS_MAIL' ? MAIL_POSE : chessPose(playerColor, playing);
 
     target.current.set(pose[0], pose[1], pose[2]);
     look.current.set(pose[3], pose[4], pose[5]);

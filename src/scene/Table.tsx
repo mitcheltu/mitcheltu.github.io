@@ -1,38 +1,34 @@
 'use client';
-import { useMemo, type ReactNode } from 'react';
-import { useGLTF } from '@react-three/drei';
-import { MODEL } from '@/lib/loaders';
-import { normalizeObject } from './modelNormalize';
+import { useEffect, useMemo, type ReactNode } from 'react';
+import { flat, PALETTE } from './lowPoly';
 
-// Shared low-poly wood table used under both the projects book and the chess
-// set. Normalized by height so the top surface lands at exactly `height` world
-// units (legs on the ground at y=0), regardless of the model's native units.
-// Anything passed as children is mounted on the table top.
+// The chess table: an octagonal wooden top on a pedestal, with two stumps to
+// sit on. The top surface is at exactly `height` world units; anything passed
+// as children is mounted on it.
 export const TABLE_HEIGHT = 1.0;
 
-export function Table({
-  height = TABLE_HEIGHT,
-  children,
-}: {
-  height?: number;
-  children?: ReactNode;
-}) {
-  const { scene } = useGLTF(MODEL.table);
-  const model = useMemo(() => {
-    const m = normalizeObject(scene.clone(true), { targetHeight: height, anchor: 'base' });
-    m.traverse((o) => {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    });
-    return m;
-  }, [scene, height]);
-
+export function Table({ height = TABLE_HEIGHT, children }: { height?: number; children?: ReactNode }) {
+  const wood = useMemo(() => flat(PALETTE.wood), []);
+  const dark = useMemo(() => flat(PALETTE.woodDark), []);
+  useEffect(() => () => { wood.dispose(); dark.dispose(); }, [wood, dark]);
+  const top = 0.12;
   return (
     <group>
-      <primitive object={model} />
+      <mesh material={wood} position={[0, height - top / 2, 0]} rotation={[0, Math.PI / 8, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[1.08, 1.02, top, 8]} />
+      </mesh>
+      <mesh material={dark} position={[0, (height - top) / 2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.16, 0.26, height - top, 6]} />
+      </mesh>
+      <mesh material={dark} position={[0, 0.06, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.6, 0.7, 0.12, 8]} />
+      </mesh>
+      {[1.55, -1.55].map((z) => (
+        <mesh key={z} material={wood} position={[0, 0.27, z]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.42, 0.48, 0.54, 8]} />
+        </mesh>
+      ))}
       <group position={[0, height, 0]}>{children}</group>
     </group>
   );
 }
-
-useGLTF.preload(MODEL.table);

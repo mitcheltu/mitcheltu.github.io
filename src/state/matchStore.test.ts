@@ -4,6 +4,9 @@ const requestMove = vi.fn();
 const cancelMove = vi.fn();
 const disposeEngine = vi.fn();
 
+const postScore = vi.fn();
+vi.mock('@/lib/scores', () => ({ postScore: (...a: unknown[]) => postScore(...a) }));
+
 vi.mock('@/engine/engineClient', () => ({
   requestMove: (...a: unknown[]) => requestMove(...a),
   cancelMove: () => cancelMove(),
@@ -154,9 +157,7 @@ describe('matchStore', () => {
   });
 
   it('submits the whole move list as the evidence for a win', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ok: true }), { status: 200 }),
-    );
+    postScore.mockReset().mockResolvedValue({ ok: true });
 
     useMatch.getState().begin('w', 'master');
     await flush();
@@ -174,35 +175,28 @@ describe('matchStore', () => {
 
     await useMatch.getState().submit('Mitchel');
 
-    expect(fetchSpy).toHaveBeenCalledOnce();
-    const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe('/api/leaderboard/beat-the-engine');
-    const body = JSON.parse((init as RequestInit).body as string);
-    expect(body.name).toBe('Mitchel');
-    expect(body.score).toBe(3); // master
-    expect(body.meta.engineColor).toBe('b');
-    expect(body.meta.moves).toEqual([
+    expect(postScore).toHaveBeenCalledOnce();
+    const [board, name, score, meta] = postScore.mock.calls[0];
+    expect(board).toBe('beat-the-engine');
+    expect(name).toBe('Mitchel');
+    expect(score).toBe(3); // master
+    expect(meta.engineColor).toBe('b');
+    expect(meta.moves).toEqual([
       'e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7',
     ]);
     expect(useMatch.getState().submitted).toBe(true);
-    fetchSpy.mockRestore();
   });
 
   it('refuses to submit a game that was not won', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    postScore.mockReset();
     useMatch.getState().begin('w', 'club');
     await flush();
     await useMatch.getState().submit('Nobody');
-    expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(postScore).not.toHaveBeenCalled();
   });
 
   it('reports a rejected submission', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ok: false, reason: 'Pick another name.' }), {
-        status: 400,
-      }),
-    );
+    postScore.mockReset().mockResolvedValue({ ok: false, reason: 'name' });
 
     useMatch.getState().begin('w', 'casual');
     await flush();
@@ -221,7 +215,6 @@ describe('matchStore', () => {
     await useMatch.getState().submit('rude');
     expect(useMatch.getState().error).toBe('Pick another name.');
     expect(useMatch.getState().submitted).toBe(false);
-    fetchSpy.mockRestore();
   });
 
   it('surfaces an engine failure instead of hanging', async () => {

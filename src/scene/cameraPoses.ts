@@ -1,4 +1,4 @@
-import { CHESS, POND, TRACK_START, TRACK_LENGTH } from './worldLayout';
+import { CHESS, MAILBOX, POND, TRACK_START, TRACK_LENGTH } from './worldLayout';
 import { groundHeight, EYE_HEIGHT } from './player/terrain';
 
 // Fixed camera poses for the moments the player sits down at something.
@@ -14,9 +14,14 @@ export type Pose = [number, number, number, number, number, number];
 /** Height of a tabletop above its patch of ground. Matches Table.tsx. */
 const TABLE_TOP = 1.0;
 
-/** How far back and up a seated camera sits from what it is looking at. */
-const SEAT_BACK = 1.6;
-const SEAT_UP = 1.45;
+/**
+ * How far back and up a seated camera sits from the middle of the board: close
+ * enough that the board, your own pieces included, fills about four fifths of
+ * the screen's height (seen from about a metre at 52° down, 72° field of view).
+ */
+const SEAT_BACK = 0.56;
+const SEAT_UP = 0.72;
+const SEAT_ASIDE = 0.2;
 
 const chessTargetY = groundHeight(CHESS.x, CHESS.z) + TABLE_TOP + 0.05;
 
@@ -28,14 +33,18 @@ const chessTargetY = groundHeight(CHESS.x, CHESS.z) + TABLE_TOP + 0.05;
  * have a colour, and the camera swinging to the far side every time the engine
  * thought would be seasickness rather than framing.
  */
-export function chessPose(playerColor: 'w' | 'b'): Pose {
-  // White's pieces face -Z, so White sits on the +Z side of the board.
-  const dir = playerColor === 'w' ? 1 : -1;
+export function chessPose(playerColor: 'w' | 'b', centred = false): Pose {
+  // Rank 1 is at -Z (see lib/coords.ts), so White sits on the -Z side, looking
+  // +Z with the a-file on the left; Black sits opposite.
+  const dir = playerColor === 'w' ? -1 : 1;
+  // While choosing, aim a little to the right so the board sits clear of the
+  // chooser; once the game is on, the board is dead centre.
+  const aside = centred ? 0 : dir * SEAT_ASIDE;
   return [
-    CHESS.x,
+    CHESS.x + aside,
     chessTargetY + SEAT_UP,
     CHESS.z + SEAT_BACK * dir,
-    CHESS.x,
+    CHESS.x + aside,
     chessTargetY,
     CHESS.z,
   ];
@@ -43,7 +52,14 @@ export function chessPose(playerColor: 'w' | 'b'): Pose {
 
 export const POND_POSE: Pose = (() => {
   const y = groundHeight(POND.x, POND.z);
-  return [POND.x, y + 2.5, POND.z + 4.2, POND.x, y - 0.2, POND.z];
+  return [POND.x, y + 2.8, POND.z + 5, POND.x, y - 0.2, POND.z];
+})();
+
+/** Stood at the mailbox, looking down at the slot. */
+export const MAIL_POSE: Pose = (() => {
+  const y = groundHeight(MAILBOX.x, MAILBOX.z);
+  // The box is turned half a radian; stand in front of its slot.
+  return [MAILBOX.x + Math.sin(0.5) * 1.5, y + 1.75, MAILBOX.z + Math.cos(0.5) * 1.5, MAILBOX.x, y + 1.15, MAILBOX.z];
 })();
 
 /** Yaw that faces straight down the track (+X).
