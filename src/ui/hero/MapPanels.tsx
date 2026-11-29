@@ -61,7 +61,10 @@ export function ProjectCard({ stop, n, total, onBack }: { stop: ProjectStop; n: 
       <div className="ph-card-text">
         <p className="ph-card-kicker ph-in" style={{ animationDelay: '0.05s' }}>{pad(n)} / {pad(total)} — {stop.kicker} · {stop.period}</p>
         <h2 id={`p-${stop.id}`} className="ph-card-title ph-in" style={{ animationDelay: '0.12s' }}>{stop.title}</h2>
-        <p className="ph-card-body ph-in" style={{ animationDelay: '0.22s' }}>{stop.summary}</p>
+        <ul className="ph-stats ph-in" style={{ animationDelay: '0.2s' }} aria-label="Key numbers">
+          {stop.stats.map((s) => <li key={s.label}><strong>{s.value}</strong><span>{s.label}</span></li>)}
+        </ul>
+        <p className="ph-card-body ph-in" style={{ animationDelay: '0.26s' }}>{stop.summary}</p>
         <div className="ph-in" style={{ animationDelay: '0.32s' }}><Stack items={stop.stack} /></div>
         <p className="ph-card-links ph-in" style={{ animationDelay: '0.4s' }}>
           {stop.links.map((l) => <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} ↗</a>)}
@@ -191,7 +194,7 @@ export function CareerCard({ stop, from, onBack }: { stop: CareerStop; from: Exp
           <Chevron turn={180} /> All experience
         </button>
         <p className="ph-card-date ph-in" style={{ animationDelay: '0.36s' }}>{spanInWords(stop.start, stop.end)} · {stop.place}</p>
-        <h2 id={`c-${stop.id}`} className="ph-card-title ph-in" style={{ animationDelay: '0.42s' }}>{stop.role}</h2>
+        <h2 id={`c-${stop.id}`} className="ph-card-title ph-title-sans ph-in" style={{ animationDelay: '0.42s' }}>{stop.role}</h2>
         <p className="ph-card-org ph-in" style={{ animationDelay: '0.46s' }}>{stop.org}</p>
         <p className="ph-card-body ph-in" style={{ animationDelay: '0.52s' }}>{stop.summary}</p>
         <div className="ph-in" style={{ animationDelay: '0.58s' }}><Stack items={stop.stack} /></div>

@@ -43,8 +43,9 @@ export interface Camera {
 
 export const MODE_DIP = 0.28;   // zoom at the middle of a home <-> map flight
 export const STEP_DIP = 0.72;   // zoom at the middle of a stop-to-stop flight
-const MODE_DUR = 2.3, STEP_DUR = 1.05;
-const REVEAL_IN = 0.95, REVEAL_OUT = 0.3; // seconds
+// The first trip to a place gets the full flight; going back somewhere already seen is quicker.
+export const MODE_DUR = 2.3, MODE_DUR_REPEAT = 1.45, STEP_DUR = 0.95;
+const REVEAL_IN = 0.6, REVEAL_OUT = 0.25; // seconds
 
 const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
@@ -95,6 +96,7 @@ export function createCamera(counts: { projects: number }): Camera {
   let mode: MapMode = 'home', index = 0;
   let cx = 0.5, cy = 0.5, zoom = 1, reveal = 0, away = 0;
   let flight: Flight | null = null;
+  const seen = new Set<MapMode>(['home']);
 
   const target = () => layout[mode][index] ?? layout.home[0];
   const fly = (dur: number, dip: number) => {
@@ -126,6 +128,7 @@ export function createCamera(counts: { projects: number }): Camera {
       mode = next;
       index = ni;
       if (instant) {
+        seen.add(next);
         const t = target();
         cx = t.x;
         cy = t.y;
@@ -135,7 +138,9 @@ export function createCamera(counts: { projects: number }): Camera {
         away = next === 'home' ? 0 : 1;
         return;
       }
-      fly(sameMode ? STEP_DUR : MODE_DUR, sameMode ? STEP_DIP : MODE_DIP);
+      const repeat = seen.has(next);
+      seen.add(next);
+      fly(sameMode ? STEP_DUR : repeat ? MODE_DUR_REPEAT : MODE_DUR, sameMode ? STEP_DIP : MODE_DIP);
     },
     stops: (m) => layout[m],
     update(dt) {

@@ -8,12 +8,17 @@ export type GraphicKind = 'car3d' | 'wearable' | 'nimbus' | 'house' | 'mathnasiu
 
 export interface ShowcaseLink { label: string; href: string }
 
+/** A headline number, taken from the project's own description. */
+export interface Stat { value: string; label: string }
+
 export interface ProjectStop {
   id: string;
   title: string;
   kicker: string;
   period: string;
   summary: string;
+  /** One or two numbers worth seeing at a glance. */
+  stats: Stat[];
   stack: string[];
   graphic: GraphicKind;
   links: ShowcaseLink[];
@@ -40,6 +45,7 @@ export const projectStops: ProjectStop[] = [
     period: 'Jun 2026 — Present',
     summary:
       'A 4WD rover whose eyes are an iPhone’s LiDAR. A custom Swift app streams depth and pose over a binary TCP protocol (75% smaller than JSON) to ten ROS 2 nodes that map the room, pick frontiers and route with A*, then drive the ESP32 at 10 Hz behind a 500 ms watchdog.',
+    stats: [{ value: '75%', label: 'smaller packets than JSON' }, { value: '10 Hz', label: 'drive loop, 500 ms watchdog' }],
     stack: ['ROS 2', 'Python', 'Swift / ARKit', 'C++', 'ESP32', 'A*', 'ICP SLAM'],
     graphic: 'car3d',
     links: [{ label: 'Code', href: 'https://github.com/mitcheltu/Lidar-Mapping-Autonomous-RC-Car' }],
@@ -51,6 +57,7 @@ export const projectStops: ProjectStop[] = [
     period: '2026',
     summary:
       'A chest-worn ESP32-S3 prototype that reads depth, motion and blood oxygen underwater and streams them over Bluetooth to web and iOS apps. On-device CNNs watch for hypoxia in scripted scenarios, and an SOS button inflates a flotation bladder through a pump.',
+    stats: [{ value: '3', label: 'signals read underwater' }, { value: 'SOS', label: 'inflates a flotation bladder' }],
     stack: ['ESP32-S3', 'C++', 'BLE', 'On-device CNN', 'BMI270 IMU', 'MAX30102 SpO₂', 'React / Expo', 'SwiftUI'],
     graphic: 'wearable',
     links: [{ label: 'Code', href: 'https://github.com/mitcheltu/KappaBetaEngineeringProject' }],
@@ -62,6 +69,7 @@ export const projectStops: ProjectStop[] = [
     period: 'Mar 2026',
     summary:
       'Sign language, spoken aloud during a video call. MediaPipe and ONNX recognise signs locally in 15 ms; AWS Lambda, Bedrock and Polly turn them into context-aware speech in under 1.5 s end to end.',
+    stats: [{ value: '15 ms', label: 'to recognise a sign' }, { value: '< 1.5 s', label: 'from sign to speech' }],
     stack: ['MediaPipe', 'ONNX', 'AWS Lambda', 'Bedrock', 'Polly', 'DynamoDB', 'WebSockets'],
     graphic: 'nimbus',
     links: [
@@ -76,6 +84,7 @@ export const projectStops: ProjectStop[] = [
     period: 'Mar 2026',
     summary:
       'Flags suspicious congressional stock trades. Two anomaly models score every STOCK Act disclosure against Congress and against ordinary investors; Gemini investigates the worst against bills and votes, and Veo and TTS turn them into a daily news video.',
+    stats: [{ value: '2', label: 'anomaly models per trade' }, { value: 'Daily', label: 'AI news video' }],
     stack: ['Python', 'FastAPI', 'scikit-learn', 'MySQL', 'Gemini', 'Veo', 'Next.js', 'Cloud Run'],
     graphic: 'house',
     links: [
@@ -90,6 +99,7 @@ export const projectStops: ProjectStop[] = [
     period: 'Sep 2025',
     summary:
       'A Chrome extension in the tutor dashboard for 10+ instructors. Tesseract.js reads the problem on screen and a serverless LLM gateway writes a hint, cutting session prep time by 30%.',
+    stats: [{ value: '30%', label: 'less session prep' }, { value: '10+', label: 'instructors using it' }],
     stack: ['JavaScript', 'React', 'Tesseract.js', 'Serverless', 'LLM gateway', 'Chrome Extension'],
     graphic: 'mathnasium',
     links: [{ label: 'Code', href: 'https://github.com/mitcheltu/Mathnasium-Extension' }],
