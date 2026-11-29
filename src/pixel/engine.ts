@@ -15,13 +15,24 @@ export interface EngineOptions {
   stopCounts: { projects: number };
   /** Called every drawn frame with where the camera is (for positioning DOM over the panel). */
   onFrame?: (frame: CameraFrame) => void;
+  /** Called whenever the name's hexagons are (re)laid out: font ready or resize. */
+  onName?: (grid: NameGrid) => void;
+}
+
+/** The name at home, one ink texel per hexagon centre (see ink.ts). */
+export interface NameGrid {
+  cell: number;
+  inkW: number;
+  inkH: number;
+  base: Float32Array;
 }
 
 export interface PixelEngine {
   resize(cssW: number, cssH: number): void;
   pointer(x: number, y: number): void;
   leave(): void;
-  go(mode: MapMode, index: number): void;
+  /** Fly to a stop; `instant` jumps straight there (opening a shared link). */
+  go(mode: MapMode, index: number, instant?: boolean): void;
   setActive(active: boolean): void;
   dispose(): void;
 }
@@ -127,6 +138,7 @@ export function createPixelEngine(canvas: HTMLCanvasElement, opts: EngineOptions
       return i < 0 || j < 0 || i >= mw || j >= mh ? 0 : px[(j * mw + i) * 4] > 127 ? 1 : 0;
     });
     ink.cur.set(ink.base);
+    opts.onName?.({ cell: cellCss, inkW: ink.w, inkH: ink.h, base: ink.base });
   };
   const fonts = typeof document !== 'undefined' && document.fonts ? document.fonts.load(`700 100px ${opts.family}`) : Promise.resolve([]);
   const onFont = () => { const first = !fontReady; fontReady = true; paintMask(); uploadInk(); if (first) maskT = 0; if (!raf) draw(); };
@@ -267,8 +279,8 @@ export function createPixelEngine(canvas: HTMLCanvasElement, opts: EngineOptions
       ptr.fresh = true;
     },
     leave() { ptr.on = false; },
-    go(mode, index) {
-      camera.go(mode, index, opts.reducedMotion);
+    go(mode, index, instant = false) {
+      camera.go(mode, index, instant || opts.reducedMotion);
       if (opts.reducedMotion) still();
     },
     setActive(a) { active = a; if (a) start(); else stop(); },

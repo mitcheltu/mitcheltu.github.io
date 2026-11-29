@@ -1,17 +1,22 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { careerStops, projectStops } from '@/data/showcase';
 
 vi.mock('next/font/google', () => ({
   Silkscreen: () => ({ variable: 'font-pixel', style: { fontFamily: 'Silkscreen' } }),
   Space_Mono: () => ({ variable: 'font-mono', style: { fontFamily: 'Space Mono' } }),
+  IBM_Plex_Sans: () => ({ variable: 'font-sans', style: { fontFamily: 'IBM Plex Sans' } }),
 }));
+const push = vi.fn(), prefetch = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }));
 // three.js needs WebGL; the viewer is covered by its own scene test.
 vi.mock('./graphics/CarViewer', () => ({ default: () => <div data-testid="car-viewer" /> }));
 
 const { default: Home } = await import('@/app/page');
 
 describe('landing page', () => {
+  beforeEach(() => window.history.replaceState(null, '', '/'));
+
   it('names the site owner at heading level 1', () => {
     render(<Home />);
     expect(screen.getByRole('heading', { level: 1, name: 'Mitchel Tu' })).toBeInTheDocument();
@@ -21,6 +26,11 @@ describe('landing page', () => {
     render(<Home />);
     for (const name of ['GitHub', 'LinkedIn', 'Résumé', 'Email']) expect(screen.getByRole('link', { name })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/mitcheltu/');
+  });
+
+  it('links to the world, which the portal can also open', () => {
+    render(<Home />);
+    expect(screen.getByRole('link', { name: 'World' })).toHaveAttribute('href', '/world');
   });
 
   it('falls back to plain text when WebGL is unavailable', () => {
@@ -134,5 +144,33 @@ describe('landing page', () => {
     expect(within(panel).queryByText(stats.summary)).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('region', { name: 'Career' })).not.toBeInTheDocument();
+  });
+
+  it('gives every page its own address and follows the browser back button', () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    expect(window.location.hash).toBe('#projects');
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(projectStops[2].title) }));
+    expect(window.location.hash).toBe(`#projects/${projectStops[2].id}`);
+    act(() => {
+      window.history.replaceState(null, '', '#projects');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument();
+  });
+
+  it('opens straight onto a shared link', async () => {
+    window.history.replaceState(null, '', '#career/stats');
+    render(<Home />);
+    const stats = careerStops.find((c) => c.id === 'stats')!;
+    expect(await screen.findByRole('heading', { name: stats.role })).toBeInTheDocument();
+  });
+
+  it('puts the headline numbers above each project description', () => {
+    render(<Home />);
+    fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(projectStops[0].title) }));
+    const numbers = screen.getByRole('list', { name: 'Key numbers' });
+    expect(within(numbers).getByText('75%')).toBeInTheDocument();
   });
 });
