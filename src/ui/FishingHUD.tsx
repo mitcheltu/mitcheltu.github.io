@@ -1,382 +1,182 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Leaderboard } from './Leaderboard';
+import { useCallback, useEffect, useState } from 'react';
+import { Leaderboard, PostScore } from './Leaderboard';
 import { useExperience } from '@/state/experienceStore';
-import { useFishing } from '@/state/fishingStore';
-import {
-  sectorSizeForHit,
-  spinSpeedForHit,
-  HITS_REQUIRED,
-  FISH_MIN,
-  FISH_MAX,
-  type Fish,
-} from '@/scene/fishing';
+import { CATCH_GUARD, useFishing, type LostReason } from '@/state/fishingStore';
+import { BITE_WINDOW, castPower, FISH_MAX, FISH_MIN, SPECIES, TENSION_HIGH, TENSION_SLACK, type Fish } from '@/scene/fishing';
+import { postScore } from '@/lib/scores';
+import { AgainIcon, BobberIcon, CheckIcon, FishIcon, ReelIcon, RodIcon, SnapIcon } from './icons';
 
-// DOM overlay for the fishing minigame: the "E to interact" prompt, the spinning
-// timing ring (lock the hand in the green sector three times), and the catch
-// gauge on the right showing how big the landed fish is within the possible range.
+// The fishing HUD. One button does everything, as does E (or Space):
+//   hold and release to cast (the power meter swings while you hold),
+//   tap when the bobber goes under to strike,
+//   hold to reel, let go to ease off — keep the tension marker in the green.
+// What went wrong, when something does, is one word and an icon.
 
-const SIZE = 220;
-const CX = SIZE / 2;
-const CY = SIZE / 2;
-const R = 86;
+const LOST: Record<LostReason, string> = {
+  snapped: 'Snapped',
+  escaped: 'Got away',
+  spooked: 'Too soon',
+  stolen: 'Bait taken',
+  flop: 'Too short',
+};
 
-/** Point on the ring; angle in degrees, 0 = top, clockwise. */
-function polar(r: number, angleDeg: number): [number, number] {
-  const rad = (angleDeg * Math.PI) / 180;
-  return [CX + r * Math.sin(rad), CY - r * Math.cos(rad)];
-}
-
-/** SVG arc path spanning [start, start+size] degrees, clockwise. */
-function arcPath(r: number, start: number, size: number): string {
-  const [x0, y0] = polar(r, start);
-  const [x1, y1] = polar(r, start + size);
-  const largeArc = size > 180 ? 1 : 0;
-  return `M ${x0} ${y0} A ${r} ${r} 0 ${largeArc} 1 ${x1} ${y1}`;
+/** The hexagon pips for every species: filled in once you have caught one. */
+function Journal({ caught }: { caught: string[] }) {
+  return (
+    <div className="w-fish-journal" aria-label={`Caught ${caught.length} of ${SPECIES.length} kinds`}>
+      {SPECIES.map((s) => (
+        <span key={s.id} title={caught.includes(s.id) ? s.name : '?'} style={caught.includes(s.id) ? { background: s.color } : undefined} data-on={caught.includes(s.id)} />
+      ))}
+    </div>
+  );
 }
 
 export function FishingHUD() {
   const phase = useExperience((s) => s.phase);
   const status = useFishing((s) => s.status);
-  const hits = useFishing((s) => s.hits);
-  const sectorStart = useFishing((s) => s.sectorStart);
   const fish = useFishing((s) => s.fish);
+  const lost = useFishing((s) => s.lost);
+  const journal = useFishing((s) => s.journal);
+  const reeling = useFishing((s) => s.reeling);
+  const fresh = useFishing((s) => s.fresh);
+  // A fresh catch can't be put away straight off; this fills as the guard runs out.
+  const guard = useFishing((s) => (s.status === 'caught' ? Math.min(1, Math.round(((s.clock - s.since) / CATCH_GUARD) * 20) / 20) : 1));
+  // Live values, only while they matter, so the HUD does not re-render every frame otherwise.
+  const power = useFishing((s) => (s.status === 'winding' ? Math.round(castPower(s.clock - s.since) * 40) / 40 : 0));
+  const bite = useFishing((s) => !!s.plan && s.status === 'waiting' && s.clock - s.since >= s.plan.bite && s.clock - s.since <= s.plan.bite + BITE_WINDOW);
+  const tension = useFishing((s) => (s.fight && s.status === 'hooked' ? Math.round(s.fight.tension * 60) / 60 : 0));
+  const distance = useFishing((s) => (s.fight && s.status === 'hooked' ? Math.round(s.fight.distance * 60) / 60 : 1));
+  const surging = useFishing((s) => s.status === 'hooked' && (s.fight?.surge ?? 0) > 0);
   const begin = useFishing((s) => s.begin);
   const exit = useFishing((s) => s.exit);
+  const press = useFishing((s) => s.press);
+  const release = useFishing((s) => s.release);
+  const dismiss = useFishing((s) => s.dismiss);
 
-  const [angle, setAngle] = useState(0);
-  const angleRef = useRef(0);
-
-  // Leaderboard submission for the biggest catch.
-  //
-  // The outcome is stored against the fish it belongs to, so landing a new one
-  // clears the previous result by derivation. Resetting it from an effect would
-  // cost a cascading render for something the data already tells us.
-  const [name, setName] = useState('');
+  // Posting the catch. The outcome is kept against the fish it belongs to, so
+  // landing a new one clears it by derivation rather than by an effect.
   const [posting, setPosting] = useState(false);
-  const [result, setResult] = useState<{ fish: Fish; error: string | null } | null>(null);
+  const [result, setResult] = useState<{ fish: Fish; error: string | null; name: string } | null>(null);
   const [refresh, setRefresh] = useState(0);
-
   const forThisFish = fish && result?.fish === fish ? result : null;
   const posted = forThisFish !== null && forThisFish.error === null;
-  const postError = forThisFish?.error ?? null;
 
-  const postCatch = useCallback(async () => {
+  const postCatch = useCallback(async (name: string) => {
     const current = useFishing.getState().fish;
     if (!current || posting) return;
     setPosting(true);
-    try {
-      const res = await fetch('/api/leaderboard/biggest-catch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, score: current.size }),
-      });
-      const body = await res.json();
-      if (!res.ok || !body.ok) {
-        setResult({ fish: current, error: body.reason ?? 'Could not post that catch.' });
-        return;
-      }
-      setResult({ fish: current, error: null });
-      setRefresh((r) => r + 1);
-    } catch {
-      setResult({ fish: current, error: 'Could not reach the leaderboard.' });
-    } finally {
-      setPosting(false);
-    }
-  }, [name, posting]);
+    const outcome = await postScore('biggest-catch', name, current.size);
+    setResult({ fish: current, error: outcome.ok ? null : outcome.reason, name });
+    if (outcome.ok) setRefresh((r) => r + 1);
+    setPosting(false);
+  }, [posting]);
 
-  // Sync the minigame to the camera phase: arrive → prompt, leave → reset.
+  // Arrive at the pond: rod in hand. Leave: put it away.
   useEffect(() => {
     if (phase === 'FOCUS_POND' && useFishing.getState().status === 'idle') begin();
     if (phase !== 'FOCUS_POND' && useFishing.getState().status !== 'idle') exit();
   }, [phase, begin, exit]);
 
-  // Spin the hand while reeling.
-  useEffect(() => {
-    if (status !== 'reeling') return;
-    angleRef.current = 0;
-    let raf = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      const speed = spinSpeedForHit(useFishing.getState().hits);
-      angleRef.current = (angleRef.current + speed * dt) % 360;
-      setAngle(angleRef.current);
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [status]);
-
-  const press = useCallback(() => {
-    const s = useFishing.getState();
-    if (s.status === 'ready') s.takeRod();
-    else if (s.status === 'reeling') s.lockAt(angleRef.current);
-    else if (s.status === 'caught') s.recast();
-  }, []);
-
-  // E (or space) drives the whole flow.
+  // E or Space: down and up, so holding means something.
   useEffect(() => {
     if (phase !== 'FOCUS_POND') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'e' || e.key === 'E' || e.key === ' ') {
-        e.preventDefault();
-        press();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [phase, press]);
+    const typing = (e: KeyboardEvent) => !!(e.target as Element | null)?.closest?.('input, textarea');
+    const isAction = (e: KeyboardEvent) => e.code === 'KeyE' || e.code === 'Space';
+    const down = (e: KeyboardEvent) => { if (!isAction(e) || typing(e)) return; e.preventDefault(); if (!e.repeat) press(); };
+    const up = (e: KeyboardEvent) => { if (!isAction(e) || typing(e)) return; e.preventDefault(); release(); };
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
+  }, [phase, press, release]);
 
   if (phase !== 'FOCUS_POND') return null;
 
-  const sectorSize = sectorSizeForHit(hits);
-  const fraction = fish ? fish.fraction : 0;
+  const label =
+    status === 'ready' ? 'Hold to cast' :
+    status === 'winding' ? 'Let go to cast' :
+    status === 'waiting' ? (bite ? 'Strike now' : 'Wait for the bite') :
+    status === 'hooked' ? 'Hold to reel' : '';
+  const icon =
+    status === 'hooked' ? <ReelIcon size={30} className={reeling ? 'w-spin' : ''} /> :
+    status === 'waiting' || status === 'flying' ? (bite ? <span className="w-fish-bang">!</span> : <BobberIcon size={30} />) :
+    <RodIcon size={30} />;
 
   return (
-    <>
-      {status === 'ready' && (
-        <div className="fish-prompt">
-          Press <kbd>E</kbd> to cast your line
-        </div>
-      )}
-
-      {status === 'reeling' && (
-        <div className="fish-ring" onClick={press} role="button" aria-label="Lock the line">
-          <svg width={SIZE} height={SIZE}>
-            <circle cx={CX} cy={CY} r={R} className="ring-track" />
-            <path d={arcPath(R, sectorStart, sectorSize)} className="ring-green" />
-            <g transform={`rotate(${angle} ${CX} ${CY})`}>
-              <line x1={CX} y1={CY} x2={CX} y2={CY - R} className="ring-hand" />
-            </g>
-            <circle cx={CX} cy={CY} r={6} className="ring-hub" />
-          </svg>
-          <div className="fish-dots">
-            {Array.from({ length: HITS_REQUIRED }, (_, i) => (
-              <span key={i} className={i < hits ? 'dot on' : 'dot'} />
-            ))}
+    <div className="w-ui">
+      {/* The meters sit over the one button. */}
+      <div className="w-fish-controls" data-away={status === 'caught'}>
+        {status === 'winding' && (
+          <div className="w-fish-power" aria-label={`Power ${Math.round(power * 100)}%`}>
+            <i style={{ height: `${power * 100}%` }} data-far={power > 0.75} />
           </div>
-          <div className="fish-hint">
-            Press <kbd>E</kbd> in the green · {hits}/{HITS_REQUIRED}
+        )}
+        {status === 'hooked' && (
+          <div className="w-fish-fight" data-surge={surging}>
+            <div className="w-fish-reelin" aria-label="How far out the fish is">
+              <RodIcon size={16} />
+              <span><i style={{ left: `${Math.min(1, distance) * 100}%` }}><FishIcon size={18} /></i></span>
+            </div>
+            <div className="w-fish-tension" aria-label={`Line tension ${Math.round(tension * 100)}%`}>
+              <span className="slack" style={{ width: `${TENSION_SLACK * 100}%` }} />
+              <span className="good" style={{ left: `${TENSION_SLACK * 100}%`, width: `${(TENSION_HIGH - TENSION_SLACK) * 100}%` }} />
+              <span className="high" style={{ left: `${TENSION_HIGH * 100}%` }} />
+              <i style={{ left: `${tension * 100}%` }} data-warn={tension > TENSION_HIGH || tension < TENSION_SLACK} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+        {status === 'lost' && lost && (
+          <p className="w-fish-lost w-bad" role="status">
+            {lost === 'snapped' ? <SnapIcon size={26} /> : <FishIcon size={26} />} {LOST[lost]}
+          </p>
+        )}
+        <button
+          type="button"
+          className="w-hexbtn w-fish-action"
+          data-size="big"
+          data-bite={bite}
+          aria-label={`${label} (E)`}
+          title={`${label} (E)`}
+          disabled={status === 'flying' || status === 'lost'}
+          onPointerDown={(e) => { e.preventDefault(); press(); }}
+          onPointerUp={() => release()}
+          onPointerLeave={() => { if (useFishing.getState().status === 'winding' || useFishing.getState().reeling) release(); }}
+        >
+          {icon}
+        </button>
+        <span className="w-key" data-tone="dark">E</span>
+      </div>
 
+      {/* The catch: a popup that stays until you put it away. */}
       {status === 'caught' && fish && (
-        <aside className="fish-gauge">
-          <h2>{fish.species}</h2>
-          <p className="fish-size">{fish.size.toFixed(1)}″</p>
-          <div className="gauge-row">
-            <div className="gauge-bar">
-              <div className="gauge-fill" style={{ height: `${fraction * 100}%` }} />
-              <div className="gauge-marker" style={{ bottom: `${fraction * 100}%` }} />
+        <div className="w-fish-catch" role="dialog" aria-modal="false" aria-label={`Caught a ${fish.species.name}, ${fish.size.toFixed(1)} inches`}>
+          <div className="w-panel w-stack fish-gauge">
+            <p className="w-fish-catch-title m-0">Caught!</p>
+            <p className="w-row m-0 justify-center" style={{ color: fish.species.color }}>
+              <FishIcon size={22} /> {fish.species.name}
+              {fresh && <span className="w-fish-new">New</span>}
+            </p>
+            <p className="w-big w-good m-0">{fish.size.toFixed(1)}″</p>
+            <div className="gauge-row">
+              <div className="gauge-bar">
+                <div className="gauge-fill" style={{ height: `${fish.fraction * 100}%` }} />
+                <div className="gauge-marker" style={{ bottom: `${fish.fraction * 100}%` }} />
+              </div>
+              <div className="gauge-scale"><span>{FISH_MAX}″</span><span>{FISH_MIN}″</span></div>
             </div>
-            <div className="gauge-scale">
-              <span>{FISH_MAX}″</span>
-              <span>{FISH_MIN}″</span>
-            </div>
+            {!posted && <PostScore label="Post this catch" busy={posting} problem={forThisFish?.error ?? null} onPost={(name) => void postCatch(name)} />}
+            {posted && <p className="w-row w-good m-0 justify-center"><CheckIcon /></p>}
+            <button type="button" className="w-fish-again" onClick={dismiss} disabled={guard < 1} aria-label="Keep fishing (E)" style={{ '--guard': guard } as React.CSSProperties}>
+              <AgainIcon size={16} /> Keep fishing <span className="w-key" data-tone="dark">E</span>
+            </button>
           </div>
-          <p className="fish-again">
-            Press <kbd>E</kbd> to cast again
-          </p>
-        </aside>
+        </div>
       )}
 
-      <aside className="fixed bottom-6 left-6 z-20 w-72 bg-black/65 p-5 text-white backdrop-blur">
-        {status === 'caught' && fish && !posted && (
-          <form
-            className="mb-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void postCatch();
-            }}
-          >
-            <label
-              htmlFor="catch-name"
-              className="block font-mono text-[0.6rem] uppercase tracking-[0.2em] text-white/50"
-            >
-              Post this catch
-            </label>
-            <div className="mt-2 flex gap-2">
-              <input
-                id="catch-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={24}
-                placeholder="Your name"
-                className="min-w-0 flex-1 bg-white/10 px-3 py-2 font-mono text-xs outline-none placeholder:text-white/35 focus:bg-white/20"
-              />
-              <button
-                type="submit"
-                disabled={posting || name.trim().length === 0}
-                className="bg-white px-3 py-2 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-black disabled:opacity-40"
-              >
-                {posting ? '…' : 'Post'}
-              </button>
-            </div>
-            {postError && (
-              <p role="alert" className="mt-2 font-mono text-[0.65rem] text-[var(--bloom)]">
-                {postError}
-              </p>
-            )}
-          </form>
-        )}
-
-        {posted && (
-          <p className="mb-4 font-mono text-[0.6rem] uppercase tracking-[0.2em] text-white/50">
-            Posted.
-          </p>
-        )}
-
-        <Leaderboard board="biggest-catch" refreshKey={refresh} limit={8} />
+      <aside className="w-panel w-stack fixed bottom-6 left-6 z-20 w-72">
+        <Journal caught={journal} />
+        <Leaderboard board="biggest-catch" refreshKey={refresh} you={forThisFish?.name} />
       </aside>
-
-      <style jsx>{`
-        .fish-prompt,
-        .fish-hint,
-        .fish-again {
-          color: #fff;
-          text-shadow: 0 1px 4px #000;
-          font-size: 15px;
-          letter-spacing: 0.02em;
-        }
-        kbd {
-          display: inline-block;
-          min-width: 1.4em;
-          padding: 1px 6px;
-          border-radius: 5px;
-          background: rgba(255, 255, 255, 0.9);
-          color: #111;
-          font-weight: 700;
-          text-align: center;
-          box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
-        }
-        .fish-prompt {
-          position: fixed;
-          bottom: 48px;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 20;
-          padding: 10px 18px;
-          border-radius: 9999px;
-          background: rgba(0, 0, 0, 0.55);
-          backdrop-filter: blur(6px);
-        }
-        .fish-ring {
-          position: fixed;
-          bottom: 40px;
-          left: 50%;
-          transform: translateX(-50%);
-          z-index: 20;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 8px;
-          cursor: pointer;
-        }
-        .ring-track {
-          fill: rgba(0, 0, 0, 0.45);
-          stroke: rgba(255, 255, 255, 0.25);
-          stroke-width: 10;
-        }
-        .ring-green {
-          fill: none;
-          stroke: #36d36b;
-          stroke-width: 12;
-          stroke-linecap: round;
-          filter: drop-shadow(0 0 4px rgba(54, 211, 107, 0.7));
-        }
-        .ring-hand {
-          stroke: #ffd23b;
-          stroke-width: 4;
-          stroke-linecap: round;
-        }
-        .ring-hub {
-          fill: #ffd23b;
-        }
-        .fish-dots {
-          display: flex;
-          gap: 10px;
-        }
-        .dot {
-          width: 12px;
-          height: 12px;
-          border-radius: 9999px;
-          background: rgba(255, 255, 255, 0.25);
-          border: 1px solid rgba(255, 255, 255, 0.5);
-        }
-        .dot.on {
-          background: #36d36b;
-          border-color: #36d36b;
-          box-shadow: 0 0 8px rgba(54, 211, 107, 0.8);
-        }
-        .fish-gauge {
-          position: fixed;
-          right: 28px;
-          top: 50%;
-          transform: translateY(-50%);
-          z-index: 20;
-          width: 200px;
-          padding: 20px;
-          border-radius: 18px;
-          background: rgba(0, 0, 0, 0.6);
-          backdrop-filter: blur(8px);
-          color: #fff;
-          text-align: center;
-        }
-        .fish-gauge h2 {
-          font-size: 18px;
-          font-weight: 700;
-          margin: 0;
-        }
-        .fish-size {
-          font-size: 34px;
-          font-weight: 800;
-          margin: 4px 0 14px;
-          color: #8fe3ff;
-        }
-        .gauge-row {
-          display: flex;
-          gap: 10px;
-          justify-content: center;
-          height: 180px;
-        }
-        .gauge-bar {
-          position: relative;
-          width: 26px;
-          height: 100%;
-          border-radius: 13px;
-          background: linear-gradient(to top, #14324a, #2f6f9e);
-          overflow: visible;
-        }
-        .gauge-fill {
-          position: absolute;
-          bottom: 0;
-          left: 0;
-          right: 0;
-          border-radius: 13px;
-          background: linear-gradient(to top, #36d36b, #8fe3ff);
-        }
-        .gauge-marker {
-          position: absolute;
-          left: -6px;
-          right: -6px;
-          height: 3px;
-          background: #fff;
-          box-shadow: 0 0 6px #fff;
-        }
-        .gauge-scale {
-          display: flex;
-          flex-direction: column;
-          justify-content: space-between;
-          font-size: 12px;
-          color: rgba(255, 255, 255, 0.7);
-        }
-        .fish-again {
-          margin-top: 14px;
-        }
-      `}</style>
-    </>
+    </div>
   );
 }
