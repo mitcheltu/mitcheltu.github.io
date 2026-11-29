@@ -28,13 +28,18 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v5
       - run: npm ci
-      # Pages has no server: the API routes (leaderboards, shared paths, notes)
-      # cannot be exported, so leave them out; their callers fail quietly.
+      # Pages has no server: the API routes (shared paths, notes) cannot be
+      # exported, so leave them out; their callers fail quietly. Mail and scores
+      # go straight to Supabase from the browser instead.
       - run: rm -rf src/app/api
       - run: npm run build
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # The mailbox and leaderboards (see src/lib/db.ts). Repository variables, not secrets:
+          # the publishable key is meant to be public and is limited by the policies in supabase/schema.sql.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

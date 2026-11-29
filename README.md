@@ -42,3 +42,14 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 Local development and a persistent Node server use one atomically written file per note under `.data/thoughts` (excluded from Git). Notes are shared across visitors and survive server restarts. Set `THOUGHTS_DATA_DIR` to a persistent mounted directory for a container deployment; back up that directory. The owner can remove a note's JSON file to moderate it. There is no public delete endpoint.
 
 For Vercel or another serverless deployment, apply the `visitor_thoughts` table, index and RLS statements in `supabase/schema.sql`, then set `THOUGHTS_STORAGE=supabase`, `SUPABASE_URL`, and the server-only `SUPABASE_SERVICE_ROLE_KEY`. Never prefix the service key with `NEXT_PUBLIC_`. Moderate records in the Supabase dashboard. Vercel fails clearly until persistent storage is configured; it does not silently save into temporary files. A database migration has been provided, but is not applied automatically.
+
+## Mailbox and leaderboards
+
+The world's mailbox and the three leaderboards (100 m, biggest catch, beat the engine) share one Supabase database. The site is a static export on GitHub Pages, so the browser talks to Supabase directly (`src/lib/db.ts`) with the **publishable (anon) key**, which can only do what the row-level-security policies allow: anyone may send a letter (nobody but you can read one) and anyone may read the boards and post a score within the bounds.
+
+1. In the Supabase SQL editor, run `supabase/schema.sql` (it is safe to run again).
+2. Copy the project URL and the anon / publishable key from Project Settings → API.
+3. Local development: add them to `.env.local` as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+4. GitHub Pages: add the same two names as repository **variables** (Settings → Secrets and variables → Actions → Variables). The Pages workflow passes them to the build.
+
+Read your mail in the dashboard's Table Editor (`mail`), or with `select created_at, name as "from", message from mail order by created_at desc;`. Without the keys, scores are kept in the visitor's own browser and letters show "not sent".
