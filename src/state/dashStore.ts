@@ -8,15 +8,33 @@ import {
   type DashState,
   type Side,
 } from '@/lib/dash';
+import { postScore } from '@/lib/scores';
 
 // Thin store around the pure dash model. All the mechanics live in lib/dash;
-// this only holds the current run and the submission round-trip.
+// this holds the current run, the starter's calls, and the submission.
+//
+// A run begins like a real one: "On your marks", "Get set", then the gun after
+// a pause you cannot predict. The clock starts on the gun. Go early and it is a
+// false start: the starter calls you back and begins again.
+
+/** What the starter has just called. */
+export type StarterCall = 'marks' | 'set' | 'go' | 'false' | null;
+
+export const MARKS_MS = 1300;
+export const SET_MIN_MS = 1100;
+export const SET_MAX_MS = 2600;
+const FALSE_START_MS = 1400;
 
 interface DashStore {
   run: DashState;
+  call: StarterCall;
+  /** Counts gun shots, so the HUD can play the bang once per shot. */
+  shots: number;
   submitting: boolean;
   submitted: boolean;
-  error: string | null;
+  /** Why the last post failed: a name the filter refused, an impossible score, or no connection. */
+  error: 'name' | 'score' | 'network' | null;
+  /** Ask the starter to begin: marks, set, then the gun. */
   start: () => void;
   press: (side: Side) => void;
   tick: (now?: number) => void;
@@ -25,27 +43,53 @@ interface DashStore {
   progress: () => number;
 }
 
+/** The random pause between "set" and the gun. */
+export function setPause(random = Math.random()): number {
+  return SET_MIN_MS + random * (SET_MAX_MS - SET_MIN_MS);
+}
+
+let timers: number[] = [];
+const clearTimers = () => { timers.forEach((t) => window.clearTimeout(t)); timers = []; };
+const later = (ms: number, fn: () => void) => { timers.push(window.setTimeout(fn, ms)); };
+
 export const useDash = create<DashStore>((set, get) => ({
   run: idleDash(),
+  call: null,
+  shots: 0,
   submitting: false,
   submitted: false,
   error: null,
 
-  start: () =>
-    set({
-      run: startDash(performance.now()),
-      submitted: false,
-      error: null,
-    }),
+  start: () => {
+    clearTimers();
+    set({ run: idleDash(), call: 'marks', submitted: false, error: null });
+    later(MARKS_MS, () => {
+      set({ call: 'set' });
+      later(setPause(), () => set({ call: 'go', shots: get().shots + 1, run: startDash(performance.now()) }));
+    });
+  },
 
-  press: (side) => set({ run: pressDash(get().run, side, performance.now()) }),
+  press: (side) => {
+    const { call, run } = get();
+    // Moving on "set" is a false start: back to your marks.
+    if (call === 'set') {
+      clearTimers();
+      set({ call: 'false' });
+      later(FALSE_START_MS, () => get().start());
+      return;
+    }
+    if (run.status === 'running') set({ run: pressDash(run, side, performance.now()) });
+  },
 
   tick: (now = performance.now()) => {
     const next = tickDash(get().run, now);
-    if (next !== get().run) set({ run: next });
+    if (next !== get().run) set({ run: next, ...(next.status === 'finished' ? { call: null } : {}) });
   },
 
-  reset: () => set({ run: idleDash(), submitting: false, submitted: false, error: null }),
+  reset: () => {
+    clearTimers();
+    set({ run: idleDash(), call: null, submitting: false, submitted: false, error: null });
+  },
 
   progress: () => dashProgress(get().run),
 
@@ -54,27 +98,8 @@ export const useDash = create<DashStore>((set, get) => ({
     if (run.status !== 'finished' || get().submitting) return;
 
     set({ submitting: true, error: null });
-    try {
-      const res = await fetch('/api/leaderboard/dash-100m', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          score: run.elapsed,
-          // Stride count is the evidence the server checks the time against.
-          meta: { strides: run.strides },
-        }),
-      });
-      const body = await res.json();
-      if (!res.ok || !body.ok) {
-        set({ error: body.reason ?? 'Could not submit that time.' });
-        return;
-      }
-      set({ submitted: true });
-    } catch {
-      set({ error: 'Could not reach the leaderboard.' });
-    } finally {
-      set({ submitting: false });
-    }
+    // Stride count is the evidence the time is checked against.
+    const result = await postScore('dash-100m', name, run.elapsed, { strides: run.strides });
+    set({ submitting: false, ...(result.ok ? { submitted: true } : { error: result.reason }) });
   },
 }));
