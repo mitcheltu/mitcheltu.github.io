@@ -1,23 +1,31 @@
 'use client';
 import Link from 'next/link';
-import { useExperience } from '@/state/experienceStore';
+import { useSyncExternalStore } from 'react';
+import { HomeIcon } from './icons';
+
+const subscribe = (fn: () => void) => {
+  document.addEventListener('pointerlockchange', fn);
+  return () => document.removeEventListener('pointerlockchange', fn);
+};
+const locked = () => Boolean(document.pointerLockElement);
+
+/** True while the world has the mouse. */
+export function usePointerLocked() {
+  return useSyncExternalStore(subscribe, locked, () => false);
+}
 
 /**
- * A single way back to the portfolio.
- *
- * Hidden while the mouse is locked, because a link you cannot point at is just
- * clutter — and unlocking to reach it is exactly what Escape already does.
+ * The way back to the site, always in the corner. While the world has the
+ * mouse it dims and shows Esc, which is how you get the mouse back to click it.
  */
 export function WorldNav() {
-  const phase = useExperience((s) => s.phase);
-  if (phase === 'EXPLORING' || phase === 'GATE') return null;
-
+  const isLocked = usePointerLocked();
   return (
-    <Link
-      href="/"
-      className="fixed right-6 top-6 z-30 bg-black/55 px-4 py-2 font-mono text-xs uppercase tracking-[0.18em] text-white backdrop-blur hover:bg-black/75"
-    >
-      Portfolio ↗
-    </Link>
+    <div className="w-corner w-corner-left w-home" data-locked={isLocked}>
+      <Link href="/" className="w-hexbtn" aria-label="Back to the site" title="Back to the site">
+        <HomeIcon size={22} />
+      </Link>
+      {isLocked && <span className="w-key" data-tone="dark">Esc</span>}
+    </div>
   );
 }

@@ -1,50 +1,42 @@
 'use client';
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { LANTERNS } from './forestPaths';
+import { FOREST_PATHS, LANTERNS } from './forestPaths';
+import { CHESS } from './worldLayout';
 import { groundHeight } from './player/terrain';
+import { ForestInstances, type InstancePart, type PlantPlacement } from './ForestInstances';
+import { flat, lanternFrame, lanternLamp, PALETTE, seeded } from './lowPoly';
 
-/** All fixtures share two draw calls; only the nearest four cast light. */
+/** The table stands in an open clearing where the paths meet: no stones or posts in the way. */
+const nearTable = (x: number, z: number, r: number) => Math.hypot(x - CHESS.x, z - CHESS.z) < r;
+
+/** The paths: pairs of flat hexagon stepping stones, with a lantern post at each bend. */
 export function LanternPaths() {
-  const lights = useRef<THREE.Group>(null);
-  const frames = useRef<THREE.InstancedMesh>(null);
-  const bulbs = useRef<THREE.InstancedMesh>(null);
-  const metal = useMemo(() => {
-    const parts: THREE.BufferGeometry[] = [
-      new THREE.CylinderGeometry(.035,.05,1.56,8).translate(0,.78,0),
-      new THREE.CylinderGeometry(.21,.21,.07,8).translate(0,1.6,0),
-      new THREE.ConeGeometry(.27,.19,8).translate(0,2.01,0),
-      ...[0,1,2,3].map(j => new THREE.CylinderGeometry(.012,.012,.4,5).translate(Math.cos(j*Math.PI/2)*.17,1.8,Math.sin(j*Math.PI/2)*.17)),
-    ];
-    const geometry = mergeGeometries(parts)!;
-    parts.forEach(part => part.dispose());
-    return geometry;
+  const stones = useMemo(() => {
+    const r = seeded(31), out: PlantPlacement[] = [];
+    for (const path of FOREST_PATHS) for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i], len = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / len, nz = (b.x - a.x) / len;
+      for (let d = 0.5; d < len; d += 1.05) {
+        for (const side of [-0.55, 0.55]) {
+          const t = d / len, off = side + (r() - 0.5) * 0.3;
+          const x = a.x + (b.x - a.x) * t + nx * off, z = a.z + (b.z - a.z) * t + nz * off;
+          if (nearTable(x, z, 2.6)) continue;
+          out.push({ x, z, y: groundHeight(x, z) + 0.03, scale: 0.36 + r() * 0.12, rotation: r() * 6, color: new THREE.Color(PALETTE.stone).offsetHSL(0, 0, (r() - 0.5) * 0.06) });
+        }
+      }
+    }
+    return out;
   }, []);
-  useEffect(() => () => metal.dispose(), [metal]);
-  useLayoutEffect(() => {
-    const matrix = new THREE.Matrix4();
-    LANTERNS.forEach((p,i) => {
-      frames.current?.setMatrixAt(i,matrix.makeTranslation(p.x,groundHeight(p.x,p.z),p.z));
-      bulbs.current?.setMatrixAt(i,matrix.makeTranslation(p.x,groundHeight(p.x,p.z)+1.78,p.z));
-    });
-    for (const mesh of [frames.current,bulbs.current]) if(mesh) { mesh.instanceMatrix.needsUpdate=true; mesh.computeBoundingSphere(); }
-  }, []);
-  const last = useRef(new THREE.Vector2(Infinity, Infinity));
-  useFrame(({ camera }) => {
-    if (Math.abs(camera.position.x-last.current.x)+Math.abs(camera.position.z-last.current.y)<.5) return;
-    last.current.set(camera.position.x,camera.position.z);
-    const nearest = LANTERNS.map((p,index)=>({p,index,distance:Math.hypot(camera.position.x-p.x,camera.position.z-p.z)})).sort((a,b)=>a.distance-b.distance).slice(0,4);
-    lights.current?.children.forEach((child,index)=>{
-      const light=child as THREE.PointLight, entry=nearest[index];
-      light.position.set(entry.p.x,groundHeight(entry.p.x,entry.p.z)+1.75,entry.p.z);
-      light.intensity=34*(1+Math.sin(entry.index*2.7)*.035);
-    });
-  });
-  return <group data-lantern-paths>
-    <instancedMesh ref={frames} args={[metal,undefined,LANTERNS.length]}><meshStandardMaterial color="#252a28" metalness={.7} roughness={.5}/></instancedMesh>
-    <instancedMesh ref={bulbs} args={[undefined,undefined,LANTERNS.length]}><cylinderGeometry args={[.13,.13,.3,8]}/><meshStandardMaterial color="#ffd59a" emissive="#ffaf50" emissiveIntensity={3} toneMapped={false}/></instancedMesh>
-    <group ref={lights}>{[0,1,2,3].map(i=><pointLight key={i} color="#ffc17a" intensity={34} distance={13} decay={2}/>)}</group>
-  </group>;
+  const posts = useMemo<PlantPlacement[]>(() => LANTERNS.filter((p) => !nearTable(p.x, p.z, 3.5)).map((p, i) => ({ x: p.x, z: p.z, y: groundHeight(p.x, p.z), scale: 1, rotation: i * 0.7 })), []);
+  const stoneParts = useMemo<InstancePart[]>(() => [{ geometry: new THREE.CylinderGeometry(1, 1, 0.12, 6), material: flat('#ffffff'), tinted: true }], []);
+  const postParts = useMemo<InstancePart[]>(() => [
+    { geometry: lanternFrame(), material: flat('#4a3a30') },
+    { geometry: lanternLamp(), material: flat('#ffe2a0', { emissive: '#ffc46a', emissiveIntensity: 0.6 }) },
+  ], []);
+  return (
+    <group data-lantern-paths>
+      <ForestInstances parts={stoneParts} placements={stones} />
+      <ForestInstances parts={postParts} placements={posts} castShadow />
+    </group>
+  );
 }

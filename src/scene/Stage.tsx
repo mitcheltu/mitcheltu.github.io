@@ -1,7 +1,6 @@
 'use client';
 import { Canvas } from '@react-three/fiber';
 import { Component, Suspense, useSyncExternalStore, type ReactNode } from 'react';
-import { FOREST_RENDER_DISTANCE } from './forestPaths';
 import { Scene } from './Scene';
 
 
@@ -84,7 +83,7 @@ export function Stage({ embedded = false, active = true }: { embedded?: boolean;
     </div>
   );
 
-  if (!hydrated) return <div className="fixed inset-0 bg-[#030604]" aria-label="Loading forest" />;
+  if (!hydrated) return <div className="fixed inset-0 bg-[#cfeefa]" aria-label="Loading forest" />;
 
   if (!isWebGLAvailable) {
     return fallback;
@@ -98,7 +97,7 @@ export function Stage({ embedded = false, active = true }: { embedded?: boolean;
         frameloop={active ? 'always' : 'never'}
         // First-person framing: a wider field of view than the old cinematic
         // 45°, and a near plane close enough that you can lean over a table.
-        camera={{ position: [0, 1.7, 14], fov: 72, near: 0.05, far: Math.max(FOREST_RENDER_DISTANCE, 240) }}
+        camera={{ position: [0, 1.7, 14], fov: 72, near: 0.05, far: 900 }}
         style={{ position: 'fixed', inset: 0 }}
       >
         <Suspense fallback={null}>

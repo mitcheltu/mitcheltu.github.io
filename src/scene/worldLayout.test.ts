@@ -6,16 +6,23 @@ import {
   SPAWN,
   CHESS,
   POND,
+  MAILBOX,
+  DOOR_ISLAND,
   TRACK_START,
   type Interactable,
 } from './worldLayout';
-import { WORLD_RADIUS } from './player/terrain';
+import { groundHeight, WATER_Y, WORLD_RADIUS } from './player/terrain';
+import { capsuleDistance, inStadium, STADIUM_WALK } from './stadiumLayout';
 
 describe('layout sanity', () => {
   it('keeps every landmark inside the walkable world', () => {
-    for (const spot of [SPAWN, CHESS, POND, TRACK_START]) {
+    for (const spot of [SPAWN, CHESS, POND, MAILBOX, DOOR_ISLAND]) {
       expect(Math.hypot(spot.x, spot.z)).toBeLessThan(WORLD_RADIUS);
+      expect(groundHeight(spot.x, spot.z)).toBeGreaterThan(WATER_Y + 0.5);
     }
+    // The sprint starts in the stadium, inside where you can walk.
+    expect(inStadium(TRACK_START.x, TRACK_START.z)).toBe(true);
+    expect(capsuleDistance(TRACK_START.x, TRACK_START.z)).toBeLessThan(STADIUM_WALK);
   });
 
   it('does not spawn the player inside a collider', () => {

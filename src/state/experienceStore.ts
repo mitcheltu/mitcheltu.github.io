@@ -17,12 +17,17 @@ export type Phase =
   | 'EXPLORING'
   | 'FOCUS_CHESS'
   | 'FOCUS_POND'
-  | 'FOCUS_TRACK';
+  | 'FOCUS_TRACK'
+  | 'FOCUS_MAIL';
 
-const FOCUS_PHASE: Record<InteractionTarget, Phase> = {
+/** Things you sit down at. The door and the sign are not: E opens the door, or the video. */
+export type FocusTarget = Exclude<InteractionTarget, 'door' | 'video'>;
+
+const FOCUS_PHASE: Record<FocusTarget, Phase> = {
   chess: 'FOCUS_CHESS',
   pond: 'FOCUS_POND',
   track: 'FOCUS_TRACK',
+  mail: 'FOCUS_MAIL',
 };
 
 /** True while the player is sat at something rather than walking. */
@@ -33,11 +38,11 @@ export function isFocused(phase: Phase): boolean {
 interface ExperienceState {
   phase: Phase;
   /** Which interactable the player is at, or null while walking. */
-  focused: InteractionTarget | null;
+  focused: FocusTarget | null;
   /** Leave the entry gate and start walking. */
   enter: () => void;
   /** Sit down at an interactable. */
-  focus: (target: InteractionTarget) => void;
+  focus: (target: FocusTarget) => void;
   /** Stand up and go back to walking. */
   back: () => void;
   /** Full restart, back to the entry gate. */

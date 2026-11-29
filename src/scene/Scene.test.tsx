@@ -9,6 +9,10 @@ vi.mock('./player/Player', () => ({ Player: () => null }));
 vi.mock('./SeatedCamera', () => ({ SeatedCamera: () => null }));
 vi.mock('./Scenery', () => ({ Scenery: () => null }));
 vi.mock('./PostFX', () => ({ PostFX: () => null }));
+// The doorway draws the scene again into a render target, which the test renderer has no GL for.
+vi.mock('./Door', () => ({ Door: () => null }));
+// next/font only exists in a Next build; the sign just needs a family name.
+vi.mock('@/ui/hero/fonts', () => ({ pixelFont: { style: { fontFamily: 'monospace' } } }));
 
 vi.mock('@react-three/drei', async () => {
   const THREE = await import('three');

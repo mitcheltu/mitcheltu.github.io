@@ -86,6 +86,8 @@ export const CLARITY_BY_PHASE: Record<Phase, number> = {
   FOCUS_POND: 0.6,
   // Motion, not detail. Keep the texture.
   FOCUS_TRACK: 0,
+  // Writing a letter: the mailbox should be crisp behind the form.
+  FOCUS_MAIL: 0.6,
 };
 
 export function clarityForPhase(phase: Phase): number {

@@ -1,9 +1,9 @@
-import { CHESS, POND, SPAWN, TRACK_START, type Spot } from './worldLayout';
+import { CHESS, DOOR_ISLAND, POND, SPAWN, type Spot } from './worldLayout';
 
 export const FOREST_PATHS: Spot[][] = [
   [SPAWN, { x: -18, z: 23 }, { x: -12, z: 17 }, { x: -8, z: 8 }, { x: -4, z: 3 }, CHESS],
   [CHESS, { x: -6, z: 0 }, { x: -10, z: 4 }, { x: POND.x + 3.4, z: POND.z }],
-  [CHESS, { x: 7, z: 1 }, { x: 12, z: 6 }, TRACK_START],
+  [CHESS, { x: 7, z: 2 }, { x: 13, z: 7.5 }, { x: DOOR_ISLAND.x, z: DOOR_ISLAND.z + 2.2 }],
 ];
 
 export function distanceToPaths(x: number, z: number) {

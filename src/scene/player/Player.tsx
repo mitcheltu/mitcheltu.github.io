@@ -18,6 +18,9 @@ import {
   resolveColliders,
 } from './terrain';
 import { COLLIDERS, SPAWN, activeInteractable } from '../worldLayout';
+import { crossDoor, DOOR_ISLAND, DOOR_WIDTH, PORTAL_TURN, turnVector } from '../stadiumLayout';
+import { useDoor } from '@/state/doorStore';
+import { MY_100M } from '@/data/sprint';
 import { treeColliders } from '../treeLayout';
 import { useKeyboard } from './useKeyboard';
 import { usePointerLook } from './usePointerLook';
@@ -55,6 +58,8 @@ export function Player() {
 
   // Landmarks plus every tree trunk. Generated once — the forest is fixed.
   const colliders = useMemo(() => [...COLLIDERS, ...treeColliders()], []);
+  // A shut door is solid across its doorway.
+  const shut = useMemo(() => [...colliders, ...[-0.5, -0.17, 0.17, 0.5].map((f) => ({ x: DOOR_ISLAND.x + f * DOOR_WIDTH, z: DOOR_ISLAND.z, radius: 0.22 }))], [colliders]);
 
   const position = useRef<Vec2>({ ...SPAWN });
   const velocity = useRef<Vec2>({ x: 0, z: 0 });
@@ -62,9 +67,28 @@ export function Player() {
   const baseFov = useRef(0);
   const placed = useRef(false);
   const arrival = useRef(0);
+  /** How far the doorways have turned the player, on top of where the mouse points them. */
+  const turned = useRef(0);
   const reducedMotion = useRef(false);
   // Reused so the per-frame composition allocates nothing.
   const lookEuler = useRef(new THREE.Euler());
+
+  // Development only: put the player somewhere and look somewhere, for checking views by script.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development') return;
+    const w = window as unknown as { __world?: unknown };
+    w.__world = {
+      teleport: (x: number, z: number, yaw = look.current.yaw, pitch = 0) => {
+        position.current = { x, z };
+        look.current.yaw = yaw;
+        look.current.pitch = pitch;
+        turned.current = 0;
+        arrival.current = 99;
+      },
+      where: () => ({ ...position.current, yaw: look.current.yaw + turned.current }),
+    };
+    return () => { delete w.__world; };
+  }, [look]);
 
   // E interacts with whatever is in reach.
   useEffect(() => {
@@ -72,7 +96,10 @@ export function Player() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'KeyE' || (embedded && !document.activeElement?.closest('[data-computer-desk]'))) return;
       const target = activeInteractable(position.current.x, position.current.z);
-      if (target) focus(target.id);
+      if (!target) return;
+      if (target.id === 'door') useDoor.getState().toggle();
+      else if (target.id === 'video') window.open(MY_100M.url, '_blank', 'noopener,noreferrer');
+      else focus(target.id);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -108,18 +135,27 @@ export function Player() {
     const arrivalDuration = reducedMotion.current ? 0 : 3.8;
     const progress = arrivalDuration ? Math.min(1, arrival.current / arrivalDuration) : 1;
     const ease = progress * progress * (3 - 2 * progress);
-    const { yaw, pitch } = look.current;
-    const desired = desiredVelocity(input.current, yaw, DEFAULT_PHYSICS);
+    const { pitch } = look.current;
+    const yaw0 = look.current.yaw + turned.current;
+    const desired = desiredVelocity(input.current, yaw0, DEFAULT_PHYSICS);
     velocity.current = stepVelocity(velocity.current, desired, dt, DEFAULT_PHYSICS);
 
     const stepped = integrate(position.current, velocity.current, dt);
     const bounded = clampToWorld(stepped.position.x, stepped.position.z);
-    const resolved = resolveColliders(
+    let resolved = resolveColliders(
       bounded.x,
       bounded.z,
       PLAYER_RADIUS,
-      colliders,
+      useDoor.getState().open ? colliders : shut,
     );
+    // Through the door: the same doorway, somewhere else. The view does not change.
+    // Moved and turned to match, so you keep walking the way you were looking.
+    const crossed = crossDoor(position.current, resolved, useDoor.getState().open);
+    if (crossed) {
+      resolved = crossed.to;
+      turned.current += crossed.side === 'stadium' ? PORTAL_TURN : -PORTAL_TURN;
+      velocity.current = turnVector(velocity.current, crossed.side);
+    }
     position.current = resolved;
     distance.current += stepped.distance;
 
@@ -133,6 +169,7 @@ export function Player() {
     );
     // Composed fresh from state we own — never accumulated onto itself.
     // See orientation.ts for why the read-back this replaces flipped the view.
+    const yaw = look.current.yaw + turned.current;
     camera.rotation.copy(composeLook(yaw, pitch - 1.35 * (1 - ease), bob.roll, lookEuler.current));
 
     const targetFov = baseFov.current + fovOffset(speed, DEFAULT_BOB);
@@ -144,7 +181,7 @@ export function Player() {
     recordStep(resolved.x, resolved.z);
 
     const reachable = activeInteractable(resolved.x, resolved.z);
-    setPrompt(reachable ? reachable.label : null);
+    setPrompt(reachable ? reachable.id : null);
   });
 
   return null;

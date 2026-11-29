@@ -2,29 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   generateTrees,
   isBlocked,
-  isOnTrack,
   TREE_COUNT,
   TREE_VARIANTS,
 } from './treeLayout';
-import { WORLD_RADIUS, groundHeight } from './player/terrain';
-import { CHESS, POND, SPAWN, TRACK_START, TRACK_LENGTH } from './worldLayout';
-
-describe('isOnTrack', () => {
-  it('covers the lane itself', () => {
-    expect(isOnTrack(TRACK_START.x, TRACK_START.z)).toBe(true);
-    expect(isOnTrack(TRACK_START.x + TRACK_LENGTH / 2, TRACK_START.z)).toBe(true);
-    expect(isOnTrack(TRACK_START.x + TRACK_LENGTH, TRACK_START.z)).toBe(true);
-  });
-
-  it('does not cover ground well to the side of it', () => {
-    expect(isOnTrack(TRACK_START.x, TRACK_START.z + 30)).toBe(false);
-  });
-
-  it('does not cover ground well before or after it', () => {
-    expect(isOnTrack(TRACK_START.x - 40, TRACK_START.z)).toBe(false);
-    expect(isOnTrack(TRACK_START.x + TRACK_LENGTH + 40, TRACK_START.z)).toBe(false);
-  });
-});
+import { BEACH_WIDTH, WORLD_RADIUS, beachDepth, groundHeight } from './player/terrain';
+import { CHESS, DOOR_ISLAND, MAILBOX, POND, SPAWN } from './worldLayout';
 
 describe('isBlocked', () => {
   it('blocks the landmarks', () => {
@@ -33,8 +15,13 @@ describe('isBlocked', () => {
     expect(isBlocked(SPAWN.x, SPAWN.z)).toBe(true);
   });
 
-  it('blocks the running lane', () => {
-    expect(isBlocked(TRACK_START.x + 50, TRACK_START.z)).toBe(true);
+  it('keeps the door and the mailbox clear', () => {
+    expect(isBlocked(DOOR_ISLAND.x, DOOR_ISLAND.z - 3)).toBe(true);
+    expect(isBlocked(MAILBOX.x + 1, MAILBOX.z)).toBe(true);
+  });
+
+  it('keeps the beach clear', () => {
+    expect(isBlocked(0, -50)).toBe(true);
   });
 });
 
@@ -53,7 +40,7 @@ describe('generateTrees', () => {
     expect(generateTrees(TREE_COUNT, 99)).not.toEqual(trees);
   });
 
-  it('never plants on the track or on a landmark', () => {
+  it('never plants on the beach or on a landmark', () => {
     for (const t of trees) {
       expect(isBlocked(t.x, t.z)).toBe(false);
     }
@@ -65,15 +52,17 @@ describe('generateTrees', () => {
     }
   });
 
-  it('keeps every tree inside the walkable world', () => {
+  it('keeps every tree inland, off the sand', () => {
     for (const t of trees) {
       expect(Math.hypot(t.x, t.z)).toBeLessThan(WORLD_RADIUS);
+      expect(beachDepth(t.x, t.z)).toBeLessThan(-1);
     }
+    expect(BEACH_WIDTH).toBeGreaterThan(0);
   });
 
   it('leaves the hub open rather than crowding the middle', () => {
     for (const t of trees) {
-      expect(Math.hypot(t.x, t.z)).toBeGreaterThan(10);
+      expect(Math.hypot(t.x, t.z)).toBeGreaterThan(6.9);
     }
   });
 
@@ -99,7 +88,7 @@ describe('generateTrees', () => {
     for (const t of trees) {
       quadrants[(t.x >= 0 ? 0 : 2) + (t.z >= 0 ? 0 : 1)]++;
     }
-    for (const q of quadrants) expect(q).toBeGreaterThan(TREE_COUNT / 10);
+    for (const q of quadrants) expect(q).toBeGreaterThan(TREE_COUNT / 14);
   });
 
   it('terminates instead of spinning when nothing can be placed', () => {

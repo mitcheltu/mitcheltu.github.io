@@ -1,58 +1,66 @@
 'use client';
+import { useEffect, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import { Mountains } from './Mountains';
 import { RenderBudget } from './RenderBudget';
-import { NightAtmosphere } from './NightAtmosphere';
 import { LanternPaths } from './LanternPaths';
-import { Html } from '@react-three/drei';
 import { Scenery } from './Scenery';
 import { Pond } from './Pond';
 import { Trees } from './Trees';
 import { ChessStation } from './ChessStation';
-import { Track } from './Track';
+import { Stadium } from './Stadium';
+import { Door } from './Door';
+import { Mailbox } from './Mailbox';
+import { StartLine } from './StartLine';
+import { Beacons } from './Beacons';
 import { Player } from './player/Player';
 import { SeatedCamera } from './SeatedCamera';
 import { ForestFloor } from './ForestFloor';
 
+declare global {
+  interface Window { __worldReady?: boolean }
+}
+
+/** Tells the page the world has drawn a few frames, so a cover (the portal's vines) can lift. */
+function WorldReady() {
+  const frames = useRef(0);
+  useFrame(() => {
+    if (++frames.current !== 4) return;
+    window.__worldReady = true;
+    window.dispatchEvent(new Event('world:ready'));
+  });
+  useEffect(() => () => { window.__worldReady = false; }, []);
+  return null;
+}
+
 export function Scene() {
   return (
     <>
+      {/* Sky, light, the island and the water. */}
       <Scenery />
       <Html fullscreen style={{ pointerEvents: 'none' }}><div className="world-arrival" /></Html>
-      <ambientLight intensity={0.12} />
-      <directionalLight
-        position={[-25, 65, 15]}
-        color="#9cbbef"
-        intensity={0.65}
-        castShadow
-        shadow-mapSize-width={1024}
-        shadow-mapSize-height={1024}
-        shadow-normalBias={0.04}
-        shadow-bias={-0.0001}
-        shadow-camera-left={-40}
-        shadow-camera-right={40}
-        shadow-camera-top={40}
-        shadow-camera-bottom={-40}
-        shadow-camera-near={0.5}
-        shadow-camera-far={300}
-      />
 
       <Mountains />
       <Trees />
       <ForestFloor />
       <ChessStation />
       <Pond />
-      <Track />
+      <Stadium />
+      <Mailbox />
+      <StartLine />
+      <Beacons />
       <LanternPaths />
-      <NightAtmosphere />
       <RenderBudget />
+      <WorldReady />
 
       {/* Player drives the camera while walking; SeatedCamera takes it over
           while the player is sat at something. Exactly one is active at a time,
           keyed off the phase. */}
       <Player />
       <SeatedCamera />
-
-
+      {/* After the cameras: the doorway's view is drawn from where they have just put the eye. */}
+      <Door />
     </>
   );
 }

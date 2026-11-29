@@ -6,8 +6,8 @@
 // asserted in tests to keep trees out of the track and off the player's head.
 
 import { distanceToPaths } from './forestPaths';
-import { WORLD_RADIUS, groundHeight } from './player/terrain';
-import { CHESS, POND, SPAWN, TRACK_START, TRACK_LENGTH } from './worldLayout';
+import { BEACH_WIDTH, WORLD_RADIUS, groundHeight, shoreAt } from './player/terrain';
+import { CHESS, DOOR_ISLAND, MAILBOX, POND, SPAWN } from './worldLayout';
 
 export interface Tree {
   x: number;
@@ -21,27 +21,34 @@ export interface Tree {
   variant: number;
 }
 
-export const TREE_COUNT = 520;
+export const TREE_COUNT = 300;
 export const TREE_VARIANTS = 3;
 
 /** Nothing may grow within this distance of a landmark. */
 const CLEARANCES = [
-  { x: CHESS.x, z: CHESS.z, radius: 16 },
+  { x: CHESS.x, z: CHESS.z, radius: 9 },
   { x: POND.x, z: POND.z, radius: 6.5 },
   { x: SPAWN.x, z: SPAWN.z, radius: 5 },
+  { x: MAILBOX.x, z: MAILBOX.z, radius: 3 },
+  // The door stands in a little glade, so it reads from across the island.
+  { x: DOOR_ISLAND.x, z: DOOR_ISLAND.z, radius: 6 },
 ];
 
-/** Half-width of the corridor kept clear along the running track. */
-const TRACK_CLEARANCE = 5;
-
 /** Trees start beyond this radius, so the hub stays open ground. */
-const INNER_RADIUS = 12;
-/** ...and stop short of the rim, so the treeline is inside the walkable world. */
-const OUTER_MARGIN = 4;
+const INNER_RADIUS = 7;
+/** ...and stop short of the beach. */
+const BEACH_MARGIN = 1.5;
 
 /** Trunk radius used for collision. Deliberately tighter than the visible
  *  trunk so brushing past a tree does not feel like hitting a wall. */
 export const TRUNK_COLLIDER_RADIUS = 0.3;
+
+/** 0.1..1: how thickly trees grow here. A few overlapping waves, so groves have soft, irregular edges. */
+export function groveDensity(x: number, z: number): number {
+  const n = 0.5 + 0.28 * Math.sin(x * 0.07 + 1.3) * Math.cos(z * 0.06 - 0.4) + 0.22 * Math.sin((x - z) * 0.045 + 2.1);
+  const t = Math.min(1, Math.max(0, (n - 0.38) / 0.3));
+  return 0.1 + 0.9 * t * t * (3 - 2 * t);
+}
 
 /** Mulberry32 — small, fast, and identical across runs and platforms. */
 function makeRng(seed: number): () => number {
@@ -54,16 +61,10 @@ function makeRng(seed: number): () => number {
   };
 }
 
-/** Is this spot inside the cleared corridor around the sprint course? */
-export function isOnTrack(x: number, z: number, margin = TRACK_CLEARANCE): boolean {
-  const withinLength =
-    x > TRACK_START.x - margin && x < TRACK_START.x + TRACK_LENGTH + margin;
-  return withinLength && Math.abs(z - TRACK_START.z) < margin;
-}
-
 /** Is this spot too close to something the player needs to reach? */
 export function isBlocked(x: number, z: number): boolean {
-  if (isOnTrack(x, z) || distanceToPaths(x, z) < 2.2) return true;
+  if (distanceToPaths(x, z) < 2.2) return true;
+  if (Math.hypot(x, z) > shoreAt(Math.atan2(z, x)) - BEACH_WIDTH - BEACH_MARGIN) return true;
   return CLEARANCES.some((c) => Math.hypot(x - c.x, z - c.z) < c.radius);
 }
 
@@ -76,7 +77,7 @@ export function isBlocked(x: number, z: number): boolean {
 export function generateTrees(count = TREE_COUNT, seed = 1337): Tree[] {
   const rng = makeRng(seed);
   const trees: Tree[] = [];
-  const maxRadius = WORLD_RADIUS - OUTER_MARGIN;
+  const maxRadius = WORLD_RADIUS;
   const maxAttempts = count * 40;
 
   for (let attempt = 0; attempt < maxAttempts && trees.length < count; attempt++) {
@@ -92,6 +93,8 @@ export function generateTrees(count = TREE_COUNT, seed = 1337): Tree[] {
     const z = Math.sin(angle) * radius;
 
     if (isBlocked(x, z)) continue;
+    // Groves rather than an even scatter: thin out where the grove field is low.
+    if (rng() > groveDensity(x, z)) continue;
 
     trees.push({
       x,

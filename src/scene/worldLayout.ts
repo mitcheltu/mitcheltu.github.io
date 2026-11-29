@@ -6,6 +6,7 @@
 // radii and seated camera poses all have to agree, so they live together.
 
 import type { Collider } from './player/terrain';
+import { DOOR_ISLAND, DOOR_STADIUM, DOOR_WIDTH, SIGN, TRACK_START } from './stadiumLayout';
 
 export interface Spot {
   x: number;
@@ -17,28 +18,24 @@ export const SPAWN: Spot = { x: -18, z: 30 };
 
 export const CHESS: Spot = { x: 0, z: -2 };
 export const POND: Spot = { x: -15, z: 4 };
-export const TRACK_START: Spot = { x: 18, z: 8 };
+/** Radius of the pond's water. */
+export const POND_RADIUS = 3;
+/** The mailbox, beside the path from where you arrive. */
+export const MAILBOX: Spot = { x: -14.6, z: 22.4 };
 
-/** Length of the sprint course, in world units (metres). It runs due +X from
- *  TRACK_START, so the finish line sits at x = TRACK_START.x + TRACK_LENGTH.
- *  The far end is past the walkable rim on purpose: the run is a scripted
- *  camera move, not something the player walks, and the ground sphere extends
- *  well beyond the rim anyway. */
-export const TRACK_LENGTH = 100;
-
-/** Where the runner ends up. */
-export const TRACK_FINISH: Spot = {
-  x: TRACK_START.x + TRACK_LENGTH,
-  z: TRACK_START.z,
-};
+// The sprint now lives in the stadium, through the door (see stadiumLayout.ts).
+export { TRACK_START, TRACK_FINISH, TRACK_LENGTH, DOOR_ISLAND, DOOR_STADIUM } from './stadiumLayout';
 
 /** Solid things the player cannot walk through. Cylinders, radius in units. */
 export const COLLIDERS: readonly Collider[] = [
   { x: CHESS.x, z: CHESS.z, radius: 0.95 }, // chess table
-  { x: POND.x, z: POND.z, radius: 2.1 }, // pond water + rim
+  { x: POND.x, z: POND.z, radius: POND_RADIUS + 0.3 }, // pond water + rim
+  { x: MAILBOX.x, z: MAILBOX.z, radius: 0.35 },
+  // Door posts, on both sides of the doorway.
+  ...[DOOR_ISLAND, DOOR_STADIUM].flatMap((d) => [-1, 1].map((s) => ({ x: d.x + s * d.nz * (DOOR_WIDTH / 2 + 0.12), z: d.z - s * d.nx * (DOOR_WIDTH / 2 + 0.12), radius: 0.16 }))),
 ];
 
-export type InteractionTarget = 'chess' | 'pond' | 'track';
+export type InteractionTarget = 'chess' | 'pond' | 'track' | 'door' | 'mail' | 'video';
 
 export interface Interactable {
   id: InteractionTarget;
@@ -46,14 +43,17 @@ export interface Interactable {
   z: number;
   /** How close the player must be before the prompt appears. */
   radius: number;
-  /** Shown next to the key hint in the reticle. */
+  /** Spoken by screen readers with the key hint; the reticle shows an icon. */
   label: string;
 }
 
 export const INTERACTABLES: readonly Interactable[] = [
-  { id: 'chess', x: CHESS.x, z: CHESS.z, radius: 2.6, label: 'Play a move' },
-  { id: 'pond', x: POND.x, z: POND.z, radius: 3.6, label: 'Cast a line' },
-  { id: 'track', x: TRACK_START.x, z: TRACK_START.z, radius: 3.2, label: 'Run the 100m' },
+  { id: 'chess', x: CHESS.x, z: CHESS.z, radius: 2.6, label: 'Play chess' },
+  { id: 'pond', x: POND.x, z: POND.z, radius: POND_RADIUS + 1.7, label: 'Fish' },
+  { id: 'track', x: TRACK_START.x, z: TRACK_START.z, radius: 3.6, label: 'Run the 100m' },
+  { id: 'door', x: DOOR_ISLAND.x, z: DOOR_ISLAND.z + 1.4, radius: 2.2, label: 'Open the door' },
+  { id: 'mail', x: MAILBOX.x, z: MAILBOX.z, radius: 2.6, label: 'Send a letter' },
+  { id: 'video', x: SIGN.x, z: SIGN.z, radius: 2.8, label: 'Watch my 100 m' },
 ];
 
 /**

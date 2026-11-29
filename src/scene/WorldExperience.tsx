@@ -3,7 +3,10 @@ import { WorldActivity } from '@/scene/WorldActivity';
 import { useEffect } from 'react';
 import { Stage } from '@/scene/Stage';
 import { WorldGate } from '@/ui/WorldGate';
-import { Reticle } from '@/ui/Reticle';
+import { Controls, Reticle } from '@/ui/Reticle';
+import { MailHUD } from '@/ui/MailHUD';
+import { monoFont, pixelFont, sansFont } from '@/ui/hero/fonts';
+import { useDoor } from '@/state/doorStore';
 import { FishingHUD } from '@/ui/FishingHUD';
 import { DashHUD } from '@/ui/DashHUD';
 import { WindOverlay } from '@/ui/WindOverlay';
@@ -11,6 +14,7 @@ import { ChessDarkness } from '@/ui/chess/ChessDarkness';
 import { ChessIntro } from '@/ui/chess/ChessIntro';
 import { ChessMatch } from '@/ui/chess/ChessMatch';
 import { BackButton } from '@/ui/BackButton';
+import { VineReveal } from '@/portal/VineReveal';
 import { WorldNav } from '@/ui/WorldNav';
 import { startPathReporting } from '@/state/wornPathsClient';
 import { useExperience } from '@/state/experienceStore';
@@ -35,15 +39,17 @@ export default function WorldExperience({ embedded = false, active = true }: { e
   // Always arrive at the gate, even on a client-side navigation back here.
   useEffect(() => {
     reset();
+    useDoor.getState().close();
     if (embedded || new URLSearchParams(window.location.search).get('entry') === 'portal') useExperience.getState().enter();
   }, [reset, embedded]);
 
   return (
     <WorldActivity.Provider value={{ active, embedded }}>
+      <div className={`w-ui ${pixelFont.variable} ${monoFont.variable} ${sansFont.variable}`}>
       <Stage embedded={embedded} active={active} />
       {!embedded && <WorldGate />}
       <Reticle />
-      <p className="world-controls">Click to look · WASD to walk · Shift to run · Esc to release</p>
+      <Controls />
       {!embedded && <WorldNav />}
       <FishingHUD />
       <WindOverlay />
@@ -51,7 +57,10 @@ export default function WorldExperience({ embedded = false, active = true }: { e
       <ChessDarkness />
       <ChessIntro />
       <ChessMatch />
+      <MailHUD />
       <BackButton />
+      {!embedded && <VineReveal />}
+      </div>
     </WorldActivity.Provider>
   );
 }

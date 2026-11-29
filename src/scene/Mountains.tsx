@@ -1,25 +1,46 @@
 'use client';
 import { useEffect, useMemo } from 'react';
-import { SphereGeometry } from 'three';
-/** Low-cost rolling ridges replace the dense perimeter forest. */
+import { flat, PALETTE, seeded } from './lowPoly';
+import { WATER_Y } from './player/terrain';
+
+/** Small far-off islands with snow-capped peaks, and puffy faceted clouds in the daytime half of the sky. */
 export function Mountains() {
-  const geometry = useMemo(() => {
-    const shape = new SphereGeometry(1, 20, 12);
-    const points = shape.attributes.position;
-    for (let i = 0; i < points.count; i++) {
-      const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
-      const ridge = 1 + .12 * Math.sin(x * 8 + z * 5) * Math.sin(y * 4 + z * 3);
-      points.setXYZ(i, x * ridge, y * ridge, z * ridge);
-    }
-    shape.computeVertexNormals();
-    return shape;
+  const { islands, clouds, materials } = useMemo(() => {
+    const r = seeded(77);
+    const materials = {
+      grass: flat('#8fc165'),
+      rock: flat('#9fb8a8'),
+      snow: flat('#f4f8fb'),
+      pine: flat(PALETTE.pine[1]),
+      cloud: flat('#ffffff', { roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.25, fog: false }),
+    };
+    const islands = [[-260, -190, 1], [280, -150, 0.8], [-90, -330, 1.3], [210, 270, 0.9], [-320, 100, 1.1], [70, 350, 1.2], [350, 70, 0.7]].map(([x, z, s]) => ({
+      x, z, s, trees: Array.from({ length: 6 }, () => [(r() - 0.5) * 32 * s, (r() - 0.5) * 32 * s] as [number, number]), turn: r() * 6,
+    }));
+    // Clouds only where the sun is (the east, +X); the night half is clear for the stars.
+    const clouds = Array.from({ length: 14 }, () => ({
+      x: 60 + r() * 300, y: 55 + r() * 40, z: (r() - 0.5) * 640, turn: r() * 6,
+      puffs: Array.from({ length: 4 }, (_, b) => ({ x: b * 6 + (r() - 0.5) * 4, y: (r() - 0.5) * 3, z: (r() - 0.5) * 4, s: 4 + r() * 4 })),
+    }));
+    return { islands, clouds, materials };
   }, []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  const peaks = useMemo(() => Array.from({ length: 22 }, (_, i) => {
-    const angle = i / 22 * Math.PI * 2;
-    return { x: Math.cos(angle) * 157, z: Math.sin(angle) * 157, height: 25 + (i * 17 % 23), width: 42 + (i * 7 % 18) };
-  }), []);
-  return <group>{peaks.map((p, i) => <mesh key={i} geometry={geometry} position={[p.x, -15, p.z]} rotation={[0, i * 1.7, 0]} scale={[p.width, p.height, p.width * .8]}>
-    <meshBasicMaterial color={i % 3 ? '#0c1420' : '#101a26'} fog={false} />
-  </mesh>)}</group>;
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
+
+  return (
+    <group data-distant>
+      {islands.map((isl, i) => (
+        <group key={i} position={[isl.x, WATER_Y, isl.z]} rotation={[0, isl.turn, 0]}>
+          <mesh material={materials.grass} position={[0, 0, 0]}><cylinderGeometry args={[22 * isl.s, 20 * isl.s, 4, 9]} /></mesh>
+          <mesh material={materials.rock} position={[0, 17 * isl.s, 0]}><coneGeometry args={[20 * isl.s, 34 * isl.s, 6]} /></mesh>
+          <mesh material={materials.snow} position={[0, 28.5 * isl.s, 0]}><coneGeometry args={[7 * isl.s, 12 * isl.s, 6]} /></mesh>
+          {isl.trees.map(([x, z], k) => <mesh key={k} material={materials.pine} position={[x, 5.5, z]}><coneGeometry args={[2.4, 7, 6]} /></mesh>)}
+        </group>
+      ))}
+      {clouds.map((c, i) => (
+        <group key={i} position={[c.x, c.y, c.z]} rotation={[0, c.turn, 0]}>
+          {c.puffs.map((p, k) => <mesh key={k} material={materials.cloud} position={[p.x, p.y, p.z]} scale={[p.s, p.s * 0.6, p.s]}><icosahedronGeometry args={[1, 1]} /></mesh>)}
+        </group>
+      ))}
+    </group>
+  );
 }
